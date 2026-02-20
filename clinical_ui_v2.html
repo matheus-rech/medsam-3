@@ -1,0 +1,2625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAM3 — Neurosurgical Clinical Imaging Suite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Literata:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+/* ─── CSS Variables ─────────────────────────────────── */
+:root {
+  --bg-deep:       #060A12;
+  --bg-panel:      #0B1220;
+  --bg-card:       #0F1A2E;
+  --bg-elevated:   #132238;
+  --teal:          #00D2AF;
+  --teal-dim:      #00A88C;
+  --teal-glow:     rgba(0,210,175,0.18);
+  --teal-border:   rgba(0,210,175,0.35);
+  --amber:         #F59E0B;
+  --amber-dim:     #D97706;
+  --red:           #EF4444;
+  --red-dim:       #B91C1C;
+  --text-primary:  #E2EAF4;
+  --text-secondary:#8BA0BE;
+  --text-dim:      #4A6080;
+  --border:        rgba(139,160,190,0.12);
+  --border-bright: rgba(139,160,190,0.25);
+  --mono:          'Courier New', 'Geist Mono', monospace;
+  --sans:          'Syne', system-ui, sans-serif;
+  --serif:         'Literata', Georgia, serif;
+}
+
+/* ─── Reset & Base ──────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--serif);
+  font-size: 13px;
+  line-height: 1.5;
+  /* Scanline texture overlay */
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,210,175,0.015) 2px,
+      rgba(0,210,175,0.015) 4px
+    );
+}
+
+/* ─── Scrollbar ─────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg-deep); }
+::-webkit-scrollbar-thumb { background: var(--teal-dim); border-radius: 2px; }
+
+/* ─── Layout ────────────────────────────────────────── */
+#app {
+  display: grid;
+  grid-template-rows: 52px 1fr 160px;
+  grid-template-columns: 1fr;
+  height: 100vh;
+  gap: 0;
+}
+
+#header {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--teal-border);
+  box-shadow: 0 1px 20px rgba(0,210,175,0.08);
+  z-index: 10;
+}
+
+#main {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: 280px 1fr 320px;
+  gap: 0;
+  overflow: hidden;
+}
+
+#footer {
+  grid-row: 3;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── Header ────────────────────────────────────────── */
+.header-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo-mark {
+  width: 32px; height: 32px;
+  border: 2px solid var(--teal);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 12px var(--teal-glow);
+  position: relative;
+  overflow: hidden;
+}
+.logo-mark::before {
+  content: '';
+  position: absolute;
+  width: 20px; height: 2px;
+  background: var(--teal);
+  box-shadow: 0 -6px 0 var(--teal), 0 6px 0 var(--teal);
+}
+.logo-text {
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  color: var(--teal);
+  text-shadow: 0 0 20px rgba(0,210,175,0.5);
+}
+.logo-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+.header-center {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 8px var(--teal);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--teal); }
+  50% { opacity: 0.4; box-shadow: 0 0 4px var(--teal); }
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.session-timer {
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.header-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--teal-border);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+/* ─── Panels ────────────────────────────────────────── */
+.panel {
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+
+.panel-header {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--bg-panel);
+  z-index: 5;
+}
+.panel-title {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+.panel-subtitle {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+/* ─── Left Panel — Pathology ─────────────────────────── */
+#panel-left { border-right: 1px solid var(--border); }
+
+.group-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 10px 16px 6px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.group-label::before {
+  content: '';
+  display: inline-block;
+  width: 3px; height: 3px;
+  border-radius: 50%;
+}
+.group-label.emergency::before { background: var(--red); box-shadow: 0 0 6px var(--red); }
+.group-label.urgent::before { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+.group-label.emergency { color: rgba(239,68,68,0.7); }
+.group-label.urgent { color: rgba(245,158,11,0.7); }
+
+.pathology-btn {
+  display: flex;
+  align-items: center;
+  width: calc(100% - 24px);
+  margin: 2px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.pathology-btn:hover {
+  border-color: var(--border-bright);
+  background: rgba(139,160,190,0.05);
+  color: var(--text-primary);
+}
+.pathology-btn.active.emergency {
+  border-color: rgba(239,68,68,0.5);
+  background: rgba(239,68,68,0.08);
+  color: #FCA5A5;
+  box-shadow: inset 0 0 0 1px rgba(239,68,68,0.2);
+}
+.pathology-btn.active.urgent {
+  border-color: rgba(245,158,11,0.5);
+  background: rgba(245,158,11,0.08);
+  color: #FCD34D;
+  box-shadow: inset 0 0 0 1px rgba(245,158,11,0.2);
+}
+.pathology-indicator {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.pathology-btn.active .pathology-indicator {
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+.pathology-name { flex: 1; }
+.pathology-priority {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  letter-spacing: 0.06em;
+}
+.pathology-btn.emergency .pathology-priority {
+  background: rgba(239,68,68,0.15);
+  color: rgba(239,68,68,0.8);
+}
+.pathology-btn.urgent .pathology-priority {
+  background: rgba(245,158,11,0.15);
+  color: rgba(245,158,11,0.8);
+}
+
+.selection-counter {
+  margin: 8px 12px;
+  padding: 6px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.counter-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+#analyze-btn {
+  margin: 10px 12px;
+  padding: 12px;
+  background: linear-gradient(135deg, rgba(0,210,175,0.15), rgba(0,210,175,0.08));
+  border: 1px solid var(--teal-border);
+  border-radius: 6px;
+  color: var(--teal);
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+#analyze-btn:hover {
+  background: linear-gradient(135deg, rgba(0,210,175,0.25), rgba(0,210,175,0.12));
+  box-shadow: 0 0 20px rgba(0,210,175,0.2);
+}
+#analyze-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+#analyze-btn.loading {
+  color: transparent;
+}
+#analyze-btn.loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(0,210,175,0.4) 50%, transparent 100%);
+  animation: scan-sweep 1s linear infinite;
+}
+@keyframes scan-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* ─── Box-Mode Button ───────────────────────────────── */
+#box-btn {
+  margin: 0 12px 8px;
+  padding: 9px 12px;
+  background: linear-gradient(135deg, rgba(14,165,233,0.15), rgba(2,132,199,0.08));
+  border: 1px solid rgba(14,165,233,0.35);
+  border-radius: 8px;
+  color: #7dd3fc;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  width: calc(100% - 24px);
+  transition: all 0.2s;
+}
+#box-btn:hover {
+  background: linear-gradient(135deg, rgba(14,165,233,0.25), rgba(2,132,199,0.12));
+  box-shadow: 0 0 16px rgba(14,165,233,0.2);
+}
+#box-btn.active {
+  background: linear-gradient(135deg, rgba(14,165,233,0.35), rgba(2,132,199,0.2));
+  border-color: #38bdf8;
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgba(56,189,248,0.3);
+}
+#box-hint {
+  display: none;
+  margin: 0 12px 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  text-align: center;
+}
+#box-btn.active ~ #box-hint { display: block; }
+#viewport.box-mode { cursor: crosshair !important; }
+
+/* ─── MedGemma Judge ────────────────────────────────── */
+#judge-btn {
+  margin: 4px 12px 6px;
+  padding: 9px 12px;
+  background: linear-gradient(135deg, rgba(139,92,246,0.15), rgba(109,40,217,0.08));
+  border: 1px solid rgba(139,92,246,0.35);
+  border-radius: 8px;
+  color: #c4b5fd;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  width: calc(100% - 24px);
+  transition: all 0.2s;
+}
+#judge-btn:hover {
+  background: linear-gradient(135deg, rgba(139,92,246,0.25), rgba(109,40,217,0.12));
+  box-shadow: 0 0 16px rgba(139,92,246,0.2);
+}
+#judge-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+#judge-panel {
+  margin: 0 12px 8px;
+  padding: 10px 12px;
+  background: rgba(139,92,246,0.06);
+  border: 1px solid rgba(139,92,246,0.2);
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.judge-verdict-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.badge-plausible  { background: rgba(34,197,94,0.2);  color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+.badge-unlikely   { background: rgba(239,68,68,0.2);  color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+.badge-uncertain  { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+.badge-error      { background: rgba(100,116,139,0.2);color: #94a3b8; border: 1px solid rgba(100,116,139,0.3); }
+.judge-row { display: flex; justify-content: space-between; margin-bottom: 3px; }
+.judge-label { color: var(--text-dim); }
+.judge-val   { color: var(--text-primary); }
+.judge-flags { margin-top: 6px; color: #fbbf24; font-size: 9px; }
+.judge-rec   { margin-top: 6px; font-style: italic; color: #c4b5fd; border-top: 1px solid rgba(139,92,246,0.2); padding-top: 6px; }
+.judge-adj   { color: #a78bfa; font-weight: 700; }
+
+.findings-list {
+  padding: 4px 12px 8px;
+}
+.finding-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 2px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  border: 1px solid;
+  animation: chip-in 0.3s ease;
+}
+@keyframes chip-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.chip-emergency {
+  background: rgba(239,68,68,0.1);
+  border-color: rgba(239,68,68,0.4);
+  color: #FCA5A5;
+}
+.chip-urgent {
+  background: rgba(245,158,11,0.1);
+  border-color: rgba(245,158,11,0.4);
+  color: #FCD34D;
+}
+.confidence-bar-wrap {
+  margin: 8px 12px;
+  padding: 8px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.confidence-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+  display: flex;
+  justify-content: space-between;
+}
+.conf-val { color: var(--teal); }
+.confidence-track {
+  height: 3px;
+  background: rgba(139,160,190,0.15);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.confidence-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal-dim), var(--teal));
+  border-radius: 2px;
+  transition: width 0.5s ease;
+}
+
+/* ─── Center Panel — Viewport ─────────────────────────── */
+#panel-center {
+  background: var(--bg-deep);
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+#panel-center .panel-header {
+  background: var(--bg-deep);
+  border-bottom-color: var(--border);
+  flex-shrink: 0;
+}
+
+#viewport {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #0A1428 0%, #060A12 70%);
+}
+
+#drop-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 2;
+  transition: opacity 0.3s;
+}
+#drop-overlay.drag-over {
+  background: rgba(0,210,175,0.05);
+}
+
+.drop-icon {
+  width: 64px; height: 64px;
+  border: 2px dashed var(--teal-border);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.drop-icon svg { width: 28px; height: 28px; stroke: var(--teal-dim); fill: none; }
+.drop-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.drop-hint {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  opacity: 0.5;
+  letter-spacing: 0.06em;
+}
+#file-input { display: none; }
+
+#ct-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+#overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+#image-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: none;
+  z-index: 1;
+}
+.viewport-crosshair {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.3;
+}
+.crosshair-h {
+  position: absolute;
+  top: 50%; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--teal), transparent);
+}
+.crosshair-v {
+  position: absolute;
+  left: 50%; top: 0; bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, var(--teal), transparent);
+}
+.viewport-corners {
+  position: absolute;
+  inset: 12px;
+  pointer-events: none;
+  border: 1px solid rgba(0,210,175,0.15);
+  border-radius: 2px;
+}
+.viewport-corners::before,
+.viewport-corners::after {
+  content: '';
+  position: absolute;
+}
+
+#stats-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+.stat-cell {
+  background: var(--bg-deep);
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.stat-key {
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.stat-value {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.stat-value.highlighted { color: var(--teal); }
+
+/* ─── Right Panel — Clinical Assessment ─────────────── */
+#panel-right {
+  border-left: 1px solid var(--border);
+  border-right: none;
+}
+
+.tab-bar {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-card);
+  flex-shrink: 0;
+  padding: 0 8px;
+  scrollbar-width: none;
+}
+.tab-bar::-webkit-scrollbar { display: none; }
+
+.tab-btn {
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+  margin-bottom: -1px;
+}
+.tab-btn:hover { color: var(--text-secondary); }
+.tab-btn.active {
+  color: var(--teal);
+  border-bottom-color: var(--teal);
+}
+
+.tab-panel {
+  display: none;
+  padding: 14px 14px;
+  flex: 1;
+}
+.tab-panel.active { display: block; }
+
+/* ─── Form Controls ─────────────────────────────────── */
+.field-group {
+  margin-bottom: 12px;
+}
+.field-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  display: block;
+  margin-bottom: 4px;
+}
+.field-select {
+  width: 100%;
+  padding: 6px 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238BA0BE'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+}
+.field-select:focus { outline: none; border-color: var(--teal-border); }
+
+.field-input {
+  width: 100%;
+  padding: 6px 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.field-input:focus { outline: none; border-color: var(--teal-border); }
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+.field-row .field-group { margin-bottom: 0; }
+
+.radio-group, .checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.radio-item, .checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.radio-item input, .checkbox-item input {
+  accent-color: var(--teal);
+  cursor: pointer;
+}
+
+.score-display {
+  margin: 10px 0;
+  padding: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.score-total {
+  font-family: var(--mono);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--teal);
+  text-align: center;
+  text-shadow: 0 0 20px rgba(0,210,175,0.3);
+}
+.score-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  text-align: center;
+  margin-top: 2px;
+}
+.score-severity {
+  text-align: center;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-block;
+  width: 100%;
+}
+.sev-mild    { background: rgba(16,185,129,0.15); color: #6EE7B7; }
+.sev-moderate{ background: rgba(245,158,11,0.15); color: #FCD34D; }
+.sev-severe  { background: rgba(239,68,68,0.15);  color: #FCA5A5; }
+.sev-critical{ background: rgba(239,68,68,0.25);  color: #F87171; }
+.sev-none    { background: rgba(16,185,129,0.1);  color: #A7F3D0; }
+
+.score-interpretation {
+  margin-top: 8px;
+  font-family: var(--serif);
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.mortality-bar-wrap {
+  margin-top: 8px;
+}
+.mortality-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.mortality-val { color: var(--red); }
+.mortality-track {
+  height: 4px;
+  background: rgba(239,68,68,0.1);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.mortality-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber), var(--red));
+  border-radius: 2px;
+  transition: width 0.5s ease;
+}
+
+.calc-btn {
+  width: 100%;
+  padding: 8px;
+  margin-top: 8px;
+  background: rgba(0,210,175,0.08);
+  border: 1px solid var(--teal-border);
+  border-radius: 4px;
+  color: var(--teal);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.calc-btn:hover {
+  background: rgba(0,210,175,0.15);
+  box-shadow: 0 0 12px rgba(0,210,175,0.15);
+}
+
+.grade-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.grade-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.grade-item:hover { border-color: var(--border-bright); background: rgba(139,160,190,0.04); }
+.grade-item.selected {
+  border-color: var(--teal-border);
+  background: rgba(0,210,175,0.06);
+}
+.grade-item input[type="radio"] { accent-color: var(--teal); margin-top: 2px; flex-shrink: 0; }
+.grade-desc {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.grade-num {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--teal);
+  font-weight: 700;
+  flex-shrink: 0;
+  width: 14px;
+}
+
+/* mRS items */
+.mrs-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  margin-bottom: 4px;
+  transition: all 0.15s;
+}
+.mrs-item:hover { border-color: var(--border-bright); }
+.mrs-item.selected { border-color: var(--teal-border); }
+.mrs-score {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.mrs-desc {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+.measure-result {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.measure-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--teal);
+}
+.measure-unit { font-size: 11px; color: var(--text-dim); margin-left: 3px; }
+.measure-note {
+  font-size: 10px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+  font-style: italic;
+  font-family: var(--serif);
+}
+
+.section-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 12px 0;
+}
+
+/* ─── Footer — Audit Log ─────────────────────────────── */
+.footer-header {
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.footer-title {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.log-count {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--teal);
+  margin-left: auto;
+}
+
+#audit-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+  scrollbar-width: thin;
+}
+
+.log-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 2px 16px;
+  transition: background 0.1s;
+}
+.log-row:hover { background: rgba(139,160,190,0.04); }
+.log-time {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  width: 54px;
+}
+.log-type {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+  width: 60px;
+}
+.log-type.type-system  { color: var(--teal); }
+.log-type.type-select  { color: var(--text-secondary); }
+.log-type.type-analyze { color: var(--amber); }
+.log-type.type-calc    { color: #A78BFA; }
+.log-type.type-drop    { color: #60A5FA; }
+.log-msg {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+/* ─── Utility ────────────────────────────────────────── */
+.hidden { display: none !important; }
+.spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ HEADER ═══════════════════════════════════════ -->
+  <header id="header">
+    <div class="header-logo">
+      <div class="logo-mark"></div>
+      <div>
+        <div class="logo-text">SAM3</div>
+        <div class="logo-sub">Neurosurgical Imaging Suite</div>
+      </div>
+    </div>
+    <div class="header-center">
+      <div class="status-dot"></div>
+      <span>Clinical Analysis Mode</span>
+    </div>
+    <div class="header-right">
+      <span class="header-badge">Research / Educational Use</span>
+      <div>
+        <div style="font-size:9px;color:var(--text-dim);letter-spacing:0.1em;text-transform:uppercase">Session</div>
+        <div class="session-timer" id="session-timer">00:00:00</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══ MAIN ══════════════════════════════════════════ -->
+  <main id="main">
+
+    <!-- ── LEFT: Pathology Detection ─────────────────── -->
+    <aside class="panel" id="panel-left">
+      <div class="panel-header">
+        <div class="panel-title">Pathology Detection</div>
+        <div class="panel-subtitle">11 Configurations Available</div>
+      </div>
+
+      <div class="group-label emergency">Emergency</div>
+
+      <!-- Pathology buttons injected by JS -->
+      <div id="pathology-list"></div>
+
+      <div class="selection-counter">
+        <span>Selected</span>
+        <span class="counter-val" id="sel-count">0</span>
+      </div>
+
+      <button id="analyze-btn">Analyze Image</button>
+
+      <button id="box-btn">&#9633; Box (MedSAM2)</button>
+      <div id="box-hint">Click + drag on image to draw box</div>
+
+      <div id="findings-container" class="hidden">
+        <div class="confidence-bar-wrap">
+          <div class="confidence-label">
+            <span>AI Confidence</span>
+            <span class="conf-val" id="conf-pct">—</span>
+          </div>
+          <div class="confidence-track">
+            <div class="confidence-fill" id="conf-fill" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="findings-list" id="findings-list"></div>
+      </div>
+
+      <button id="judge-btn" class="hidden">&#9877; MedGemma Judge</button>
+      <div id="judge-panel" class="hidden"></div>
+
+      <div class="spacer"></div>
+    </aside>
+
+    <!-- ── CENTER: Viewport ───────────────────────────── -->
+    <section id="panel-center">
+      <div class="panel-header" style="flex-direction:row;align-items:center;justify-content:space-between;display:flex;">
+        <div>
+          <div class="panel-title">Imaging Viewport</div>
+          <div class="panel-subtitle" id="viewport-label">Drag &amp; drop DICOM / NIfTI / PNG</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <label for="file-input" style="padding:4px 10px;border:1px solid var(--border);border-radius:3px;font-family:var(--mono);font-size:9px;letter-spacing:0.1em;color:var(--text-dim);cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='var(--teal-border)'" onmouseout="this.style.borderColor='var(--border)'">OPEN FILE</label>
+          <input type="file" id="file-input" accept="image/*,.dcm,.nii,.nii.gz">
+        </div>
+      </div>
+
+      <div id="viewport">
+        <canvas id="ct-canvas"></canvas>
+        <canvas id="overlay-canvas"></canvas>
+        <img id="image-preview" alt="Loaded image">
+        <div class="viewport-crosshair">
+          <div class="crosshair-h"></div>
+          <div class="crosshair-v"></div>
+        </div>
+        <div class="viewport-corners"></div>
+        <div id="drop-overlay">
+          <div class="drop-icon">
+            <svg viewBox="0 0 24 24" stroke-width="1.5">
+              <path d="M12 16V8m0 0l-3 3m3-3l3 3M6 20h12a2 2 0 002-2V8a2 2 0 00-.586-1.414l-4-4A2 2 0 0013 2H6a2 2 0 00-2 2v14a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="drop-label">Drop imaging file here</div>
+          <div class="drop-hint">DICOM · NIfTI · PNG · JPEG</div>
+        </div>
+      </div>
+
+      <div id="stats-bar">
+        <div class="stat-cell">
+          <span class="stat-key">Modality</span>
+          <span class="stat-value" id="stat-modality">—</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-key">Dimensions</span>
+          <span class="stat-value" id="stat-dims">—</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-key">File Size</span>
+          <span class="stat-value" id="stat-size">—</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-key">Status</span>
+          <span class="stat-value highlighted" id="stat-status">Ready</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── RIGHT: Clinical Assessment ────────────────── -->
+    <aside class="panel" id="panel-right">
+      <div class="panel-header">
+        <div class="panel-title">Clinical Assessment</div>
+        <div class="panel-subtitle">Neurosurgical Scoring Systems</div>
+      </div>
+
+      <div class="tab-bar" id="tab-bar"></div>
+
+      <div style="flex:1;overflow-y:auto;padding:0;">
+
+        <!-- GCS Tab -->
+        <div class="tab-panel active" id="tab-gcs">
+          <div class="field-group">
+            <label class="field-label">Eye Opening (E)</label>
+            <select class="field-select" id="gcs-eye">
+              <option value="4">4 — Spontaneous</option>
+              <option value="3">3 — To speech</option>
+              <option value="2">2 — To pain</option>
+              <option value="1">1 — None</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Verbal Response (V)</label>
+            <select class="field-select" id="gcs-verbal">
+              <option value="5">5 — Oriented</option>
+              <option value="4">4 — Confused</option>
+              <option value="3">3 — Inappropriate words</option>
+              <option value="2">2 — Incomprehensible sounds</option>
+              <option value="1">1 — None</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Motor Response (M)</label>
+            <select class="field-select" id="gcs-motor">
+              <option value="6">6 — Obeys commands</option>
+              <option value="5">5 — Localizes pain</option>
+              <option value="4">4 — Withdraws from pain</option>
+              <option value="3">3 — Flexion to pain</option>
+              <option value="2">2 — Extension to pain</option>
+              <option value="1">1 — None</option>
+            </select>
+          </div>
+          <div class="score-display" id="gcs-result">
+            <div class="score-total" id="gcs-total">15</div>
+            <div class="score-label">GCS Total (E+V+M)</div>
+            <div class="score-severity sev-mild" id="gcs-severity">Mild</div>
+            <div class="score-interpretation" id="gcs-interp">Mild head injury. Good prognosis.</div>
+          </div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);text-align:center;margin-top:4px;">
+            Teasdale &amp; Jennett 1974 · Range 3–15
+          </div>
+        </div>
+
+        <!-- ICH Score Tab -->
+        <div class="tab-panel" id="tab-ich">
+          <div class="field-group">
+            <label class="field-label">GCS Score Component</label>
+            <div class="radio-group" id="ich-gcs-radio">
+              <!-- injected by JS -->
+            </div>
+          </div>
+          <hr class="section-divider">
+          <div class="checkbox-group" id="ich-checks">
+            <!-- injected by JS -->
+          </div>
+          <div class="score-display" id="ich-result">
+            <div class="score-total" id="ich-total">0</div>
+            <div class="score-label">ICH Score (0–6)</div>
+            <div class="score-severity sev-none" id="ich-severity">Low Risk</div>
+            <div class="mortality-bar-wrap">
+              <div class="mortality-label">
+                <span>30-Day Mortality</span>
+                <span class="mortality-val" id="ich-mortality">0%</span>
+              </div>
+              <div class="mortality-track">
+                <div class="mortality-fill" id="ich-mort-fill" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);text-align:center;margin-top:4px;">
+            Hemphill 2001 · Components: GCS + Volume + IVH + Location + Age
+          </div>
+        </div>
+
+        <!-- Hunt & Hess Tab -->
+        <div class="tab-panel" id="tab-hh">
+          <div class="grade-selector" id="hh-grades">
+            <!-- injected by JS -->
+          </div>
+          <div class="score-display" id="hh-result" style="margin-top:10px;">
+            <div class="score-total" id="hh-total">—</div>
+            <div class="score-label">Hunt &amp; Hess Grade (1–5)</div>
+            <div class="score-severity sev-mild" id="hh-severity">—</div>
+            <div class="score-interpretation" id="hh-interp">Select a grade above.</div>
+          </div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);text-align:center;margin-top:4px;">
+            Hunt &amp; Hess 1968 · Subarachnoid Hemorrhage
+          </div>
+        </div>
+
+        <!-- Fisher Grade Tab -->
+        <div class="tab-panel" id="tab-fisher">
+          <div class="grade-selector" id="fisher-grades">
+            <!-- injected by JS -->
+          </div>
+          <div class="score-display" id="fisher-result" style="margin-top:10px;">
+            <div class="score-total" id="fisher-total">—</div>
+            <div class="score-label">Fisher Grade (1–4)</div>
+            <div class="score-severity sev-mild" id="fisher-severity">—</div>
+            <div class="score-interpretation" id="fisher-interp">Select a grade above.</div>
+          </div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);text-align:center;margin-top:4px;">
+            Fisher 1980 · CT-based vasospasm risk
+          </div>
+        </div>
+
+        <!-- Measures Tab -->
+        <div class="tab-panel" id="tab-measures">
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--teal);margin-bottom:8px;">ABC/2 Hemorrhage Volume</div>
+          <div class="field-row">
+            <div class="field-group">
+              <label class="field-label">A (mm)</label>
+              <input class="field-input" type="number" id="abc-a" value="40" min="0" step="0.1">
+            </div>
+            <div class="field-group">
+              <label class="field-label">B (mm)</label>
+              <input class="field-input" type="number" id="abc-b" value="30" min="0" step="0.1">
+            </div>
+            <div class="field-group">
+              <label class="field-label">C (mm)</label>
+              <input class="field-input" type="number" id="abc-c" value="25" min="0" step="0.1">
+            </div>
+          </div>
+          <div class="measure-result" id="abc-result">
+            <span class="measure-value" id="abc-vol">—</span>
+            <span class="measure-unit">mL</span>
+            <div class="measure-note" id="abc-note">Enter dimensions to calculate (A × B × C) / 2000</div>
+          </div>
+          <button class="calc-btn" id="abc-calc-btn">Calculate Volume</button>
+
+          <hr class="section-divider">
+
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--teal);margin-bottom:8px;">Evans Index</div>
+          <div class="field-row" style="grid-template-columns:1fr 1fr;">
+            <div class="field-group">
+              <label class="field-label">Frontal Horn (mm)</label>
+              <input class="field-input" type="number" id="ei-fh" value="35" min="0" step="0.1">
+            </div>
+            <div class="field-group">
+              <label class="field-label">Biparietal (mm)</label>
+              <input class="field-input" type="number" id="ei-bp" value="100" min="0" step="0.1">
+            </div>
+          </div>
+          <div class="measure-result" id="ei-result">
+            <span class="measure-value" id="ei-val">—</span>
+            <div class="measure-note" id="ei-note">Normal &lt;0.30 · Hydrocephalus &gt;0.30</div>
+          </div>
+          <button class="calc-btn" id="ei-calc-btn">Calculate Evans Index</button>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);text-align:center;margin-top:8px;">
+            Kothari 1996 (ABC/2) · Evans 1942 (EI)
+          </div>
+        </div>
+
+        <!-- mRS Tab -->
+        <div class="tab-panel" id="tab-mrs">
+          <div id="mrs-list">
+            <!-- injected by JS -->
+          </div>
+          <div class="score-display" id="mrs-result" style="margin-top:10px;">
+            <div class="score-total" id="mrs-total">—</div>
+            <div class="score-label">Modified Rankin Scale (0–6)</div>
+            <div class="score-severity sev-none" id="mrs-severity">—</div>
+            <div class="score-interpretation" id="mrs-interp">Select a score above.</div>
+          </div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);text-align:center;margin-top:4px;">
+            Modified Rankin Scale · Stroke outcome measure
+          </div>
+        </div>
+
+      </div><!-- end overflow scroll -->
+    </aside>
+
+  </main><!-- end #main -->
+
+  <!-- ═══ FOOTER — AUDIT LOG ═══════════════════════════ -->
+  <footer id="footer">
+    <div class="footer-header">
+      <span class="footer-title">Audit Log</span>
+      <span style="font-family:var(--mono);font-size:9px;color:var(--text-dim);">Real-time session events</span>
+      <span class="log-count" id="log-count">0 entries</span>
+    </div>
+    <div id="audit-log"></div>
+  </footer>
+
+</div><!-- end #app -->
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   SAM3 Clinical UI v2 — All DOM manipulation via safe APIs
+   No innerHTML anywhere. textContent + createElement only.
+   ═══════════════════════════════════════════════════════ */
+
+'use strict';
+
+/* ─── Data: Pathology Configs ──────────────────────── */
+const PATHOLOGIES = [
+  { key:'hemorrhage',    name:'Hemorrhage',           priority:'emergency', group:'emergency' },
+  { key:'ich',          name:'Intracerebral Hemorrhage', priority:'emergency', group:'emergency' },
+  { key:'sdh',          name:'Subdural Hematoma',     priority:'emergency', group:'emergency' },
+  { key:'edh',          name:'Epidural Hematoma',     priority:'emergency', group:'emergency' },
+  { key:'stroke',       name:'Ischemic Stroke',       priority:'emergency', group:'emergency' },
+  { key:'midline_shift',name:'Mass Effect / Midline', priority:'emergency', group:'emergency' },
+  { key:'tumor',        name:'Brain Tumor',           priority:'urgent',   group:'urgent' },
+  { key:'glioma',       name:'Glioma',                priority:'urgent',   group:'urgent' },
+  { key:'meningioma',   name:'Meningioma',            priority:'urgent',   group:'urgent' },
+  { key:'edema',        name:'Cerebral Edema',        priority:'urgent',   group:'urgent' },
+  { key:'hydrocephalus',name:'Hydrocephalus',         priority:'urgent',   group:'urgent' },
+];
+
+const GCS_DESCRIPTIONS = {
+  '3-4':  'GCS 3–4  → +2 pts',
+  '5-12': 'GCS 5–12 → +1 pt',
+  '13-15':'GCS 13–15 → 0 pts',
+};
+
+const HH_GRADES = [
+  { g:1, desc:'Asymptomatic or mild headache',           sev:'Mild',     interp:'Excellent prognosis. Surgical risk low.' },
+  { g:2, desc:'Moderate–severe headache, nuchal rigidity',sev:'Mild',     interp:'Good prognosis. Early intervention considered.' },
+  { g:3, desc:'Drowsy or confused, mild focal deficit',  sev:'Moderate', interp:'Fair prognosis. Close monitoring required.' },
+  { g:4, desc:'Stuporous, moderate–severe hemiparesis',  sev:'Severe',   interp:'Poor prognosis. Aggressive management needed.' },
+  { g:5, desc:'Deep coma, decerebrate posturing',        sev:'Critical', interp:'Very poor prognosis. Moribund.' },
+];
+
+const FISHER_GRADES = [
+  { g:1, desc:'No blood detected on CT',                 sev:'Minimal',    risk:'Minimal vasospasm risk.', interp:'No blood detected. Minimal vasospasm risk.' },
+  { g:2, desc:'Diffuse thin SAH, no clots, < 1mm thick', sev:'Low (20%)',  risk:'Low vasospasm risk (20%).', interp:'Diffuse thin SAH. Low vasospasm risk.' },
+  { g:3, desc:'Localized clot and/or thick SAH > 1mm',   sev:'High (>70%)',risk:'High vasospasm risk.', interp:'Thick SAH. High vasospasm risk (>70%).' },
+  { g:4, desc:'Diffuse/no SAH + IVH or parenchymal ext.', sev:'Moderate',  risk:'Moderate vasospasm risk.', interp:'IVH or parenchymal extension. Moderate risk.' },
+];
+
+const MRS_DATA = [
+  { s:0, desc:'No symptoms at all.',                            sev:'None',             color:'#10B981' },
+  { s:1, desc:'No significant disability despite symptoms.',    sev:'Minimal',          color:'#34D399' },
+  { s:2, desc:'Slight disability; unable to carry out all previous activities.', sev:'Mild', color:'#FCD34D' },
+  { s:3, desc:'Moderate disability; requires some help, but walks unassisted.', sev:'Moderate', color:'#F59E0B' },
+  { s:4, desc:'Moderately severe disability; unable to walk without assistance.', sev:'Moderately Severe', color:'#F97316' },
+  { s:5, desc:'Severe disability; bedridden, incontinent, requires constant nursing care.', sev:'Severe', color:'#EF4444' },
+  { s:6, desc:'Dead.',                                          sev:'Death',            color:'#7F1D1D' },
+];
+
+const ICH_MORTALITY = { 0:'0%', 1:'13%', 2:'26%', 3:'72%', 4:'97%', 5:'100%', 6:'100%' };
+const ICH_MORTALITY_NUM = { 0:0, 1:13, 2:26, 3:72, 4:97, 5:100, 6:100 };
+
+/* ─── Pathology Region Map ──────────────────────────────
+   Each entry defines where the pathology appears on the
+   mock CT, as fractions of skull radius r from center.
+   dx/dy = center offset, rx/ry = semi-axes, rot = rotation
+   ─────────────────────────────────────────────────────── */
+const PATHOLOGY_REGIONS = {
+  hemorrhage:    { dx: 0.28, dy: 0.10, rx: 0.18, ry: 0.15, rot: 0.3,  label: 'Hemorrhage',    color: '#EF4444' },
+  ich:           { dx: 0.28, dy: 0.10, rx: 0.18, ry: 0.15, rot: 0.3,  label: 'ICH',           color: '#EF4444' },
+  sdh:           { dx:-0.56, dy: 0.00, rx: 0.09, ry: 0.52, rot: 0.1,  label: 'SDH',           color: '#EF4444' },
+  edh:           { dx: 0.52, dy:-0.26, rx: 0.10, ry: 0.30, rot:-0.3,  label: 'EDH',           color: '#EF4444' },
+  stroke:        { dx:-0.22, dy: 0.18, rx: 0.31, ry: 0.27, rot: 0.1,  label: 'Ischemia',      color: '#EF4444' },
+  midline_shift: { dx: 0.07, dy: 0.00, rx: 0.05, ry: 0.70, rot: 0,    label: 'Mass Effect',   color: '#EF4444' },
+  tumor:         { dx: 0.12, dy:-0.38, rx: 0.20, ry: 0.17, rot:-0.1,  label: 'Mass/Tumor',    color: '#F59E0B' },
+  glioma:        { dx: 0.08, dy:-0.30, rx: 0.26, ry: 0.22, rot: 0.15, label: 'Glioma',        color: '#F59E0B' },
+  meningioma:    { dx:-0.10, dy:-0.72, rx: 0.19, ry: 0.07, rot: 0,    label: 'Meningioma',    color: '#F59E0B' },
+  edema:         { dx: 0.26, dy: 0.09, rx: 0.32, ry: 0.28, rot: 0.2,  label: 'Edema',         color: '#F59E0B' },
+  hydrocephalus: { dx: 0.00, dy:-0.05, rx: 0.28, ry: 0.16, rot: 0,    label: 'Hydrocephalus', color: '#F59E0B' },
+};
+
+const TABS = [
+  { id:'gcs',     label:'GCS' },
+  { id:'ich',     label:'ICH Score' },
+  { id:'hh',      label:'Hunt & Hess' },
+  { id:'fisher',  label:'Fisher' },
+  { id:'measures',label:'Measures' },
+  { id:'mrs',     label:'mRS' },
+];
+
+/* ─── Audit Log ─────────────────────────────────────── */
+let logCount = 0;
+
+function auditLog(type, msg) {
+  const log = document.getElementById('audit-log');
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  const ss = String(now.getSeconds()).padStart(2,'0');
+
+  const row = document.createElement('div');
+  row.className = 'log-row';
+
+  const timeEl = document.createElement('span');
+  timeEl.className = 'log-time';
+  timeEl.textContent = hh + ':' + mm + ':' + ss;
+
+  const typeEl = document.createElement('span');
+  typeEl.className = 'log-type type-' + type;
+  typeEl.textContent = type.toUpperCase();
+
+  const msgEl = document.createElement('span');
+  msgEl.className = 'log-msg';
+  msgEl.textContent = msg;
+
+  row.appendChild(timeEl);
+  row.appendChild(typeEl);
+  row.appendChild(msgEl);
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+
+  logCount++;
+  const countEl = document.getElementById('log-count');
+  countEl.textContent = logCount + (logCount === 1 ? ' entry' : ' entries');
+}
+
+/* ─── Session Timer ─────────────────────────────────── */
+(function() {
+  const start = Date.now();
+  const el = document.getElementById('session-timer');
+  setInterval(function() {
+    const s = Math.floor((Date.now() - start) / 1000);
+    const hh = String(Math.floor(s / 3600)).padStart(2,'0');
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2,'0');
+    const ss = String(s % 60).padStart(2,'0');
+    el.textContent = hh + ':' + mm + ':' + ss;
+  }, 1000);
+})();
+
+/* ─── Build Pathology Buttons ───────────────────────── */
+(function buildPathologyList() {
+  const container = document.getElementById('pathology-list');
+  let currentGroup = 'emergency';
+
+  // The group label for emergency was already in HTML, add urgent label before first urgent
+  PATHOLOGIES.forEach(function(p) {
+    if (p.group === 'urgent' && currentGroup !== 'urgent') {
+      currentGroup = 'urgent';
+      const gl = document.createElement('div');
+      gl.className = 'group-label urgent';
+      gl.textContent = 'Urgent';
+      container.appendChild(gl);
+    }
+
+    const btn = document.createElement('button');
+    btn.className = 'pathology-btn ' + p.priority;
+    btn.dataset.key = p.key;
+    btn.dataset.priority = p.priority;
+
+    const indicator = document.createElement('span');
+    indicator.className = 'pathology-indicator';
+
+    const name = document.createElement('span');
+    name.className = 'pathology-name';
+    name.textContent = p.name;
+
+    const badge = document.createElement('span');
+    badge.className = 'pathology-priority';
+    badge.textContent = p.priority === 'emergency' ? 'EMERG' : 'URGENT';
+
+    btn.appendChild(indicator);
+    btn.appendChild(name);
+    btn.appendChild(badge);
+    btn.addEventListener('click', function() { togglePathology(btn, p); });
+    container.appendChild(btn);
+  });
+})();
+
+let selectedPathologies = new Set();
+
+function togglePathology(btn, p) {
+  if (selectedPathologies.has(p.key)) {
+    selectedPathologies.delete(p.key);
+    btn.classList.remove('active');
+    auditLog('select', 'Deselected: ' + p.name);
+  } else {
+    selectedPathologies.add(p.key);
+    btn.classList.add('active');
+    auditLog('select', 'Selected: ' + p.name + ' [' + p.priority + ']');
+  }
+  document.getElementById('sel-count').textContent = selectedPathologies.size;
+}
+
+/* ─── Overlay Canvas — Segmentation Mask Drawing ────── */
+var overlayCanvas = document.getElementById('overlay-canvas');
+var activeMasks = []; // { region, conf } — kept for redraw on resize
+
+function clearOverlay() {
+  var ctx = overlayCanvas.getContext('2d');
+  ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  activeMasks = [];
+}
+
+function drawMaskOnOverlay(region, conf, alphaTarget) {
+  var ctx = overlayCanvas.getContext('2d');
+  var W = overlayCanvas.width;
+  var H = overlayCanvas.height;
+  var cx = W / 2;
+  var cy = H / 2;
+  var r = Math.min(W, H) * 0.38;
+
+  var mx = cx + region.dx * r;
+  var my = cy + region.dy * r;
+  var mrx = region.rx * r;
+  var mry = region.ry * r;
+  var alpha = alphaTarget !== undefined ? alphaTarget : 0.85;
+
+  ctx.save();
+
+  // Filled mask region
+  ctx.beginPath();
+  ctx.ellipse(mx, my, mrx, mry, region.rot, 0, Math.PI * 2);
+  ctx.globalAlpha = alpha * 0.28;
+  ctx.fillStyle = region.color;
+  ctx.fill();
+
+  // Dashed border
+  ctx.globalAlpha = alpha * 0.9;
+  ctx.setLineDash([5, 3]);
+  ctx.strokeStyle = region.color;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Corner tick marks at cardinal points of the ellipse (surgical annotation style)
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = region.color;
+  ctx.lineWidth = 1;
+  var tickLen = 5;
+  [[mx, my - mry], [mx, my + mry], [mx - mrx, my], [mx + mrx, my]].forEach(function(pt) {
+    ctx.beginPath();
+    ctx.moveTo(pt[0] - tickLen, pt[1]);
+    ctx.lineTo(pt[0] + tickLen, pt[1]);
+    ctx.moveTo(pt[0], pt[1] - tickLen);
+    ctx.lineTo(pt[0], pt[1] + tickLen);
+    ctx.stroke();
+  });
+
+  // Label pill — top-center of ellipse
+  var labelText = region.label + '  ' + conf + '%';
+  ctx.font = 'bold 10px Courier New, monospace';
+  var tw = ctx.measureText(labelText).width;
+  var lx = mx - tw / 2;
+  var ly = my - mry - 10;
+
+  // Pill background
+  ctx.globalAlpha = alpha * 0.92;
+  ctx.fillStyle = 'rgba(6,10,18,0.88)';
+  var padX = 7, padY = 4;
+  ctx.beginPath();
+  ctx.rect(lx - padX, ly - 12, tw + padX * 2, 17);
+  ctx.fill();
+
+  // Pill border
+  ctx.strokeStyle = region.color;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = alpha * 0.7;
+  ctx.stroke();
+
+  // Pill text
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = region.color;
+  ctx.fillText(labelText, lx, ly);
+
+  ctx.restore();
+}
+
+function redrawAllMasks() {
+  var ctx = overlayCanvas.getContext('2d');
+  ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  activeMasks.forEach(function(m) {
+    drawMaskOnOverlay(m.region, m.conf, 0.85);
+  });
+}
+
+/* ─── Analyze Button ────────────────────────────────── */
+document.getElementById('analyze-btn').addEventListener('click', function() {
+  if (selectedPathologies.size === 0) {
+    auditLog('analyze', 'No pathologies selected — aborting');
+    return;
+  }
+  var btn = this;
+  btn.disabled = true;
+  btn.classList.add('loading');
+  document.getElementById('stat-status').textContent = 'Analyzing...';
+  document.getElementById('findings-container').classList.add('hidden');
+
+  // Clear previous results
+  var list = document.getElementById('findings-list');
+  while (list.firstChild) { list.removeChild(list.firstChild); }
+  clearOverlay();
+
+  auditLog('analyze', 'SAM3 inference started — ' + selectedPathologies.size + ' model(s) selected');
+
+  var selected = Array.from(selectedPathologies);
+
+  // ── Real SAM3 backend path ──────────────────────────
+  if (_sam3ImageId && _sam3BaseURL) {
+    fetch(_sam3BaseURL + '/api/segment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_id: _sam3ImageId, pathologies: selected })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var results = data.results || [];
+      if (results.length === 0) {
+        auditLog('analyze', 'No masks returned — falling back to mock');
+        runMockAnalysis(selected, btn);
+        return;
+      }
+      // Draw the last overlay (most recent SAM3 segmentation)
+      var lastResult = results[results.length - 1];
+      sam3DrawOverlay(lastResult.overlay_b64);
+
+      // Populate findings chips
+      var overallConf = 0;
+      results.forEach(function(res) {
+        overallConf += res.confidence;
+        var pathology = PATHOLOGIES.find(function(p) { return p.key === res.key; });
+        if (!pathology) return;
+
+        var chip = document.createElement('span');
+        chip.className = 'finding-chip chip-' + res.priority;
+
+        var dot = document.createElement('span');
+        dot.textContent = '●';
+        dot.style.fontSize = '6px';
+
+        var lbl = document.createElement('span');
+        lbl.textContent = res.label + (res.n_masks ? ' (' + res.n_masks + ')' : '');
+
+        var pctSpan = document.createElement('span');
+        pctSpan.style.opacity = '0.6';
+        pctSpan.style.marginLeft = '4px';
+        pctSpan.textContent = res.confidence + '%';
+
+        chip.appendChild(dot);
+        chip.appendChild(lbl);
+        chip.appendChild(pctSpan);
+        list.appendChild(chip);
+        auditLog('analyze', 'Mask: ' + res.label + ' @ ' + res.confidence + '% conf (' + res.n_masks + ' region(s))');
+      });
+
+      var avgConf = results.length > 0 ? Math.round(overallConf / results.length) : 0;
+      document.getElementById('conf-pct').textContent = avgConf + '%';
+      document.getElementById('conf-fill').style.width = avgConf + '%';
+      document.getElementById('findings-container').classList.remove('hidden');
+      btn.disabled = false;
+      btn.classList.remove('loading');
+      document.getElementById('stat-status').textContent = results.length + ' finding(s) detected (SAM3)';
+      auditLog('analyze', 'Inference complete — ' + results.length + ' region(s) segmented, avg confidence ' + avgConf + '%');
+      // Store result for MedGemma judge
+      if (lastResult) {
+        _lastSegResult = {
+          overlay_b64:     lastResult.overlay_b64,
+          pathology:        lastResult.key,
+          pathology_label:  lastResult.label,
+          n_masks:          lastResult.n_masks,
+          confidence:       lastResult.confidence,
+          method:           'SAM3 (text-prompt)',
+        };
+        showJudgeBtn();
+      }
+    })
+    .catch(function(e) {
+      auditLog('analyze', 'SAM3 API error: ' + e.message + ' — falling back to mock');
+      runMockAnalysis(selected, btn);
+    });
+    return;
+  }
+
+  // ── Mock fallback (no backend or no image uploaded) ─
+  runMockAnalysis(selected, btn);
+});
+
+function runMockAnalysis(selected, btn) {
+  var list = document.getElementById('findings-list');
+  var i = 0;
+  var overallConf = 0;
+
+  function nextFinding() {
+    if (i >= selected.length) {
+      var avgConf = Math.round(overallConf / selected.length);
+      document.getElementById('conf-pct').textContent = avgConf + '%';
+      document.getElementById('conf-fill').style.width = avgConf + '%';
+      document.getElementById('findings-container').classList.remove('hidden');
+      btn.disabled = false;
+      btn.classList.remove('loading');
+      document.getElementById('stat-status').textContent = selected.length + ' finding(s) detected';
+      auditLog('analyze', 'Inference complete — ' + selected.length + ' region(s) segmented, avg confidence ' + avgConf + '%');
+      return;
+    }
+
+    var key = selected[i];
+    var pathology = PATHOLOGIES.find(function(p) { return p.key === key; });
+    var region = PATHOLOGY_REGIONS[key];
+    var conf = 74 + Math.floor(Math.random() * 22);
+    overallConf += conf;
+
+    if (pathology) {
+      if (region) {
+        activeMasks.push({ region: region, conf: conf });
+        var alpha = 0;
+        var step = 0.06;
+        function fadeIn() {
+          var ctx = overlayCanvas.getContext('2d');
+          var W = overlayCanvas.width;
+          var H = overlayCanvas.height;
+          var cx = W / 2;
+          var cy = H / 2;
+          var r = Math.min(W, H) * 0.38;
+          var mx = cx + region.dx * r;
+          var my = cy + region.dy * r;
+          var mrx = region.rx * r;
+          var mry = region.ry * r;
+          if (alpha < 0.85) {
+            alpha = Math.min(alpha + step, 0.85);
+            redrawAllMasksExcept(key);
+            drawMaskOnOverlay(region, conf, alpha);
+            requestAnimationFrame(fadeIn);
+          } else {
+            redrawAllMasks();
+          }
+        }
+        fadeIn();
+      }
+
+      var chip = document.createElement('span');
+      chip.className = 'finding-chip chip-' + pathology.priority;
+
+      var dot = document.createElement('span');
+      dot.textContent = '●';
+      dot.style.fontSize = '6px';
+
+      var lbl = document.createElement('span');
+      lbl.textContent = pathology.name;
+
+      var pctSpan = document.createElement('span');
+      pctSpan.style.opacity = '0.6';
+      pctSpan.style.marginLeft = '4px';
+      pctSpan.textContent = conf + '%';
+
+      chip.appendChild(dot);
+      chip.appendChild(lbl);
+      chip.appendChild(pctSpan);
+      list.appendChild(chip);
+
+      auditLog('analyze', 'Mask: ' + region.label + ' @ ' + conf + '% conf — region segmented');
+    }
+
+    i++;
+    setTimeout(nextFinding, 420);
+  }
+
+  setTimeout(nextFinding, 800);
+}
+
+function redrawAllMasksExcept(excludeKey) {
+  var ctx = overlayCanvas.getContext('2d');
+  ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  activeMasks.forEach(function(m) {
+    if (m.region.label !== PATHOLOGY_REGIONS[excludeKey].label) {
+      drawMaskOnOverlay(m.region, m.conf, 0.85);
+    }
+  });
+}
+
+/* ─── Tabs ──────────────────────────────────────────── */
+(function buildTabs() {
+  const bar = document.getElementById('tab-bar');
+  TABS.forEach(function(t, idx) {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (idx === 0 ? ' active' : '');
+    btn.textContent = t.label;
+    btn.dataset.tab = t.id;
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+      document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+      btn.classList.add('active');
+      const panel = document.getElementById('tab-' + t.id);
+      if (panel) { panel.classList.add('active'); }
+      auditLog('calc', 'Opened tab: ' + t.label);
+    });
+    bar.appendChild(btn);
+  });
+})();
+
+/* ─── GCS Calculator ────────────────────────────────── */
+function updateGCS() {
+  const e = parseInt(document.getElementById('gcs-eye').value, 10);
+  const v = parseInt(document.getElementById('gcs-verbal').value, 10);
+  const m = parseInt(document.getElementById('gcs-motor').value, 10);
+  const total = e + v + m;
+
+  document.getElementById('gcs-total').textContent = total;
+
+  const sevEl = document.getElementById('gcs-severity');
+  const interpEl = document.getElementById('gcs-interp');
+
+  // Remove all sev classes
+  sevEl.className = 'score-severity';
+
+  if (total >= 14) {
+    sevEl.classList.add('sev-mild');
+    sevEl.textContent = 'Mild';
+    interpEl.textContent = 'Mild head injury. Good prognosis.';
+  } else if (total >= 9) {
+    sevEl.classList.add('sev-moderate');
+    sevEl.textContent = 'Moderate';
+    interpEl.textContent = 'Moderate head injury. Monitor closely.';
+  } else {
+    sevEl.classList.add('sev-severe');
+    sevEl.textContent = 'Severe';
+    interpEl.textContent = 'Severe head injury. Critical intervention needed.';
+  }
+
+  auditLog('calc', 'GCS: E' + e + '+V' + v + '+M' + m + ' = ' + total + ' [' + sevEl.textContent + ']');
+}
+
+['gcs-eye','gcs-verbal','gcs-motor'].forEach(function(id) {
+  document.getElementById(id).addEventListener('change', updateGCS);
+});
+
+/* ─── ICH Score ─────────────────────────────────────── */
+(function buildICHControls() {
+  const radioGroup = document.getElementById('ich-gcs-radio');
+  const gcsOptions = [
+    { val:'3-4',  label:'GCS 3–4  (+2 pts)' },
+    { val:'5-12', label:'GCS 5–12 (+1 pt)' },
+    { val:'13-15',label:'GCS 13–15 (0 pts)' },
+  ];
+  gcsOptions.forEach(function(opt, idx) {
+    const item = document.createElement('label');
+    item.className = 'radio-item';
+
+    const inp = document.createElement('input');
+    inp.type = 'radio';
+    inp.name = 'ich-gcs';
+    inp.value = opt.val;
+    if (idx === 1) { inp.checked = true; } // default GCS 5-12 → +1
+    inp.addEventListener('change', updateICH);
+
+    const lbl = document.createElement('span');
+    lbl.textContent = opt.label;
+
+    item.appendChild(inp);
+    item.appendChild(lbl);
+    radioGroup.appendChild(item);
+  });
+
+  const checks = document.getElementById('ich-checks');
+  const checkOptions = [
+    { id:'ich-vol',    label:'Volume ≥ 30 mL (+1 pt)' },
+    { id:'ich-ivh',    label:'IVH present (+1 pt)' },
+    { id:'ich-infra',  label:'Infratentorial location (+1 pt)' },
+    { id:'ich-age',    label:'Age ≥ 80 years (+1 pt)' },
+  ];
+  checkOptions.forEach(function(opt) {
+    const item = document.createElement('label');
+    item.className = 'checkbox-item';
+    item.style.marginBottom = '4px';
+
+    const inp = document.createElement('input');
+    inp.type = 'checkbox';
+    inp.id = opt.id;
+    inp.addEventListener('change', updateICH);
+
+    const lbl = document.createElement('span');
+    lbl.textContent = opt.label;
+
+    item.appendChild(inp);
+    item.appendChild(lbl);
+    checks.appendChild(item);
+  });
+})();
+
+function updateICH() {
+  let score = 0;
+
+  const gcsVal = (document.querySelector('input[name="ich-gcs"]:checked') || {}).value || '5-12';
+  if (gcsVal === '3-4')  { score += 2; }
+  else if (gcsVal === '5-12') { score += 1; }
+
+  if ((document.getElementById('ich-vol') || {}).checked) score += 1;
+  if ((document.getElementById('ich-ivh') || {}).checked) score += 1;
+  if ((document.getElementById('ich-infra') || {}).checked) score += 1;
+  if ((document.getElementById('ich-age') || {}).checked) score += 1;
+
+  score = Math.min(score, 6);
+
+  const mortality = ICH_MORTALITY[score] || '100%';
+  const mortalityNum = ICH_MORTALITY_NUM[score] || 100;
+
+  document.getElementById('ich-total').textContent = score;
+  document.getElementById('ich-mortality').textContent = mortality;
+  document.getElementById('ich-mort-fill').style.width = mortalityNum + '%';
+
+  const sevEl = document.getElementById('ich-severity');
+  sevEl.className = 'score-severity';
+  if (score <= 1) { sevEl.classList.add('sev-mild'); sevEl.textContent = 'Low Risk'; }
+  else if (score <= 3) { sevEl.classList.add('sev-moderate'); sevEl.textContent = 'Moderate Risk'; }
+  else { sevEl.classList.add('sev-severe'); sevEl.textContent = 'High Risk'; }
+
+  auditLog('calc', 'ICH Score: ' + score + '/6 — 30-day mortality ' + mortality);
+}
+
+// Initial ICH calc
+setTimeout(updateICH, 100);
+
+/* ─── Hunt & Hess ───────────────────────────────────── */
+(function buildHHGrades() {
+  const container = document.getElementById('hh-grades');
+  HH_GRADES.forEach(function(h) {
+    const item = document.createElement('label');
+    item.className = 'grade-item';
+
+    const inp = document.createElement('input');
+    inp.type = 'radio';
+    inp.name = 'hh-grade';
+    inp.value = h.g;
+    inp.addEventListener('change', function() { updateHH(h); item.classList.add('selected'); });
+
+    const numEl = document.createElement('span');
+    numEl.className = 'grade-num';
+    numEl.textContent = h.g;
+
+    const desc = document.createElement('span');
+    desc.className = 'grade-desc';
+    desc.textContent = h.desc;
+
+    item.appendChild(inp);
+    item.appendChild(numEl);
+    item.appendChild(desc);
+    container.appendChild(item);
+  });
+})();
+
+function updateHH(h) {
+  document.querySelectorAll('#hh-grades .grade-item').forEach(function(el) { el.classList.remove('selected'); });
+  document.getElementById('hh-total').textContent = h.g;
+  const sevEl = document.getElementById('hh-severity');
+  sevEl.className = 'score-severity sev-' + h.sev.toLowerCase();
+  sevEl.textContent = h.sev;
+  document.getElementById('hh-interp').textContent = h.interp;
+  auditLog('calc', 'Hunt & Hess Grade ' + h.g + ': ' + h.sev);
+}
+
+/* ─── Fisher Grade ──────────────────────────────────── */
+(function buildFisherGrades() {
+  const container = document.getElementById('fisher-grades');
+  FISHER_GRADES.forEach(function(f) {
+    const item = document.createElement('label');
+    item.className = 'grade-item';
+
+    const inp = document.createElement('input');
+    inp.type = 'radio';
+    inp.name = 'fisher-grade';
+    inp.value = f.g;
+    inp.addEventListener('change', function() { updateFisher(f); });
+
+    const numEl = document.createElement('span');
+    numEl.className = 'grade-num';
+    numEl.textContent = f.g;
+
+    const desc = document.createElement('span');
+    desc.className = 'grade-desc';
+    desc.textContent = f.desc;
+
+    item.appendChild(inp);
+    item.appendChild(numEl);
+    item.appendChild(desc);
+    container.appendChild(item);
+  });
+})();
+
+function updateFisher(f) {
+  document.querySelectorAll('#fisher-grades .grade-item').forEach(function(el) { el.classList.remove('selected'); });
+  document.getElementById('fisher-total').textContent = f.g;
+  const sevEl = document.getElementById('fisher-severity');
+  sevEl.className = 'score-severity';
+  if (f.g <= 2) { sevEl.classList.add('sev-mild'); }
+  else if (f.g === 3) { sevEl.classList.add('sev-severe'); }
+  else { sevEl.classList.add('sev-moderate'); }
+  sevEl.textContent = f.sev;
+  document.getElementById('fisher-interp').textContent = f.interp;
+  auditLog('calc', 'Fisher Grade ' + f.g + ' — Vasospasm: ' + f.risk);
+}
+
+/* ─── ABC/2 Volume ──────────────────────────────────── */
+document.getElementById('abc-calc-btn').addEventListener('click', function() {
+  const a = parseFloat(document.getElementById('abc-a').value) || 0;
+  const b = parseFloat(document.getElementById('abc-b').value) || 0;
+  const c = parseFloat(document.getElementById('abc-c').value) || 0;
+
+  if (a <= 0 || b <= 0 || c <= 0) {
+    document.getElementById('abc-vol').textContent = 'Error';
+    document.getElementById('abc-note').textContent = 'All dimensions must be positive (mm).';
+    return;
+  }
+
+  // Exact formula from measurement_tools.py: (A × B × C) / 2000
+  const vol = (a * b * c) / 2000;
+  document.getElementById('abc-vol').textContent = vol.toFixed(1);
+
+  let note;
+  if (vol < 30) {
+    note = 'Small hemorrhage. Consider conservative management.';
+  } else if (vol < 60) {
+    note = 'Moderate hemorrhage. Close monitoring required.';
+  } else {
+    note = 'Large hemorrhage. Consider surgical evacuation.';
+  }
+  document.getElementById('abc-note').textContent = note;
+  auditLog('calc', 'ABC/2: ' + a + '×' + b + '×' + c + '/2000 = ' + vol.toFixed(1) + ' mL — ' + note.split('.')[0]);
+});
+
+/* ─── Evans Index ───────────────────────────────────── */
+document.getElementById('ei-calc-btn').addEventListener('click', function() {
+  const fh = parseFloat(document.getElementById('ei-fh').value) || 0;
+  const bp = parseFloat(document.getElementById('ei-bp').value) || 0;
+
+  if (fh <= 0 || bp <= 0) {
+    document.getElementById('ei-val').textContent = 'Error';
+    document.getElementById('ei-note').textContent = 'Both values must be positive.';
+    return;
+  }
+  if (fh >= bp) {
+    document.getElementById('ei-val').textContent = 'Error';
+    document.getElementById('ei-note').textContent = 'Frontal horn must be less than biparietal diameter.';
+    return;
+  }
+
+  const ei = fh / bp;
+  const eiDisplay = ei.toFixed(3);
+  document.getElementById('ei-val').textContent = eiDisplay;
+
+  const valEl = document.getElementById('ei-val');
+  let note;
+  if (ei < 0.30) {
+    note = 'Normal. No hydrocephalus.';
+    valEl.style.color = 'var(--teal)';
+  } else if (ei < 0.35) {
+    note = 'Borderline. Clinical correlation needed.';
+    valEl.style.color = 'var(--amber)';
+  } else {
+    note = 'Suggestive of hydrocephalus. Consider CSF diversion.';
+    valEl.style.color = 'var(--red)';
+  }
+  document.getElementById('ei-note').textContent = note;
+  auditLog('calc', 'Evans Index: ' + fh + '/' + bp + ' = ' + eiDisplay + ' — ' + note.split('.')[0]);
+});
+
+/* ─── mRS ───────────────────────────────────────────── */
+(function buildMRS() {
+  const container = document.getElementById('mrs-list');
+  MRS_DATA.forEach(function(m) {
+    const item = document.createElement('label');
+    item.className = 'mrs-item';
+
+    const inp = document.createElement('input');
+    inp.type = 'radio';
+    inp.name = 'mrs-score';
+    inp.value = m.s;
+    inp.style.display = 'none';
+    inp.addEventListener('change', function() { updateMRS(m); });
+
+    const scoreCircle = document.createElement('div');
+    scoreCircle.className = 'mrs-score';
+    scoreCircle.style.background = m.color + '22';
+    scoreCircle.style.color = m.color;
+    scoreCircle.style.border = '1px solid ' + m.color + '66';
+    scoreCircle.textContent = m.s;
+
+    const desc = document.createElement('div');
+    desc.className = 'mrs-desc';
+    desc.textContent = m.desc;
+
+    item.appendChild(inp);
+    item.appendChild(scoreCircle);
+    item.appendChild(desc);
+    item.addEventListener('click', function() {
+      document.querySelectorAll('.mrs-item').forEach(function(el) { el.classList.remove('selected'); });
+      item.classList.add('selected');
+    });
+    container.appendChild(item);
+  });
+})();
+
+function updateMRS(m) {
+  document.getElementById('mrs-total').textContent = m.s;
+  const sevEl = document.getElementById('mrs-severity');
+  sevEl.className = 'score-severity';
+  const sev = m.sev.toLowerCase().replace(/\s+/g,'').replace('moderatelysevere','moderate');
+  sevEl.classList.add('sev-' + (m.s === 0 ? 'none' : m.s <= 2 ? 'mild' : m.s <= 4 ? 'moderate' : 'severe'));
+  sevEl.textContent = m.sev;
+  document.getElementById('mrs-interp').textContent = m.desc;
+  auditLog('calc', 'mRS ' + m.s + ': ' + m.sev + ' — ' + m.desc.substring(0, 40) + (m.desc.length > 40 ? '...' : ''));
+}
+
+/* ─── Canvas CT Mock ────────────────────────────────── */
+(function initCanvas() {
+  const canvas = document.getElementById('ct-canvas');
+  const viewport = document.getElementById('viewport');
+
+  function resize() {
+    canvas.width = viewport.offsetWidth;
+    canvas.height = viewport.offsetHeight;
+    // Also resize overlay canvas and redraw any active masks
+    overlayCanvas.width = viewport.offsetWidth;
+    overlayCanvas.height = viewport.offsetHeight;
+    if (activeMasks.length > 0) { redrawAllMasks(); }
+    drawCT();
+  }
+
+  function drawCT() {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const cx = W / 2;
+    const cy = H / 2;
+    const r = Math.min(W, H) * 0.38;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Background
+    ctx.fillStyle = '#060A12';
+    ctx.fillRect(0, 0, W, H);
+
+    // Skull outer ring (bone — bright on CT)
+    const skullGrad = ctx.createRadialGradient(cx, cy, r * 0.82, cx, cy, r);
+    skullGrad.addColorStop(0, 'rgba(180,180,200,0.85)');
+    skullGrad.addColorStop(0.4, 'rgba(140,140,165,0.75)');
+    skullGrad.addColorStop(1, 'rgba(60,60,80,0.3)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = skullGrad;
+    ctx.fill();
+
+    // Brain parenchyma (grey matter)
+    const brainGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.82);
+    brainGrad.addColorStop(0,   'rgba(70,80,100,0.9)');
+    brainGrad.addColorStop(0.6, 'rgba(55,65,85,0.88)');
+    brainGrad.addColorStop(1,   'rgba(40,50,70,0.85)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.82, 0, Math.PI * 2);
+    ctx.fillStyle = brainGrad;
+    ctx.fill();
+
+    // Gyri / sulci hint (subtle lighter arcs)
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.strokeStyle = '#A0B0C8';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const r1 = r * 0.55 + Math.random() * r * 0.15;
+      ctx.beginPath();
+      ctx.arc(
+        cx + Math.cos(angle) * r * 0.3,
+        cy + Math.sin(angle) * r * 0.3,
+        r1 * 0.3, 0, Math.PI * 2
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Ventricles (darker, CSF = hypodense on CT)
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    // Left lateral ventricle
+    const lv = ctx.createRadialGradient(cx - r*0.15, cy - r*0.05, 0, cx - r*0.15, cy - r*0.05, r*0.13);
+    lv.addColorStop(0, 'rgba(8,12,22,0.95)');
+    lv.addColorStop(1, 'rgba(8,12,22,0.2)');
+    ctx.beginPath();
+    ctx.ellipse(cx - r*0.15, cy - r*0.05, r*0.13, r*0.075, -0.4, 0, Math.PI*2);
+    ctx.fillStyle = lv;
+    ctx.fill();
+    // Right lateral ventricle
+    const rv = ctx.createRadialGradient(cx + r*0.15, cy - r*0.05, 0, cx + r*0.15, cy - r*0.05, r*0.13);
+    rv.addColorStop(0, 'rgba(8,12,22,0.95)');
+    rv.addColorStop(1, 'rgba(8,12,22,0.2)');
+    ctx.beginPath();
+    ctx.ellipse(cx + r*0.15, cy - r*0.05, r*0.13, r*0.075, 0.4, 0, Math.PI*2);
+    ctx.fillStyle = rv;
+    ctx.fill();
+    ctx.restore();
+
+    // Falx (midline — slightly brighter)
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.strokeStyle = '#C8D0E0';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.78);
+    ctx.lineTo(cx, cy + r * 0.78);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // ICH — right basal ganglia hemorrhage (hyperdense = bright)
+    const ichX = cx + r * 0.28;
+    const ichY = cy + r * 0.1;
+    const ichR = r * 0.16;
+
+    const ichGrad = ctx.createRadialGradient(ichX - ichR*0.2, ichY - ichR*0.2, 0, ichX, ichY, ichR);
+    ichGrad.addColorStop(0,   'rgba(230,200,200,0.95)');
+    ichGrad.addColorStop(0.4, 'rgba(200,120,100,0.88)');
+    ichGrad.addColorStop(0.75,'rgba(160,60,60,0.75)');
+    ichGrad.addColorStop(1,   'rgba(120,30,30,0.1)');
+
+    ctx.beginPath();
+    ctx.ellipse(ichX, ichY, ichR, ichR * 0.85, 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = ichGrad;
+    ctx.fill();
+
+    // ICH pulse glow — driven by CSS animation keyframe via JS
+    const now = Date.now();
+    const pulseFactor = 0.5 + 0.5 * Math.sin(now / 600);
+    const glowAlpha = 0.12 + 0.12 * pulseFactor;
+    const glowGrad = ctx.createRadialGradient(ichX, ichY, 0, ichX, ichY, ichR * 2.5);
+    glowGrad.addColorStop(0,   'rgba(239,100,80,' + (glowAlpha + 0.08) + ')');
+    glowGrad.addColorStop(0.5, 'rgba(239,68,68,' + glowAlpha + ')');
+    glowGrad.addColorStop(1,   'rgba(239,68,68,0)');
+    ctx.beginPath();
+    ctx.arc(ichX, ichY, ichR * 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = glowGrad;
+    ctx.fill();
+
+    // Annotations
+    ctx.save();
+    ctx.font = '9px Courier New, monospace';
+    ctx.fillStyle = 'rgba(0,210,175,0.7)';
+    ctx.fillText('R', cx + r * 0.85, cy + 4);
+    ctx.fillStyle = 'rgba(0,210,175,0.5)';
+    ctx.fillText('L', cx - r * 0.92, cy + 4);
+    ctx.fillStyle = 'rgba(239,100,80,0.8)';
+    ctx.fillText('ICH', ichX + ichR + 4, ichY - 4);
+    ctx.restore();
+
+    // HU scale bar
+    ctx.save();
+    const barX = W - 36, barY = H * 0.2, barH = H * 0.5;
+    const barGrad = ctx.createLinearGradient(0, barY, 0, barY + barH);
+    barGrad.addColorStop(0,   '#FFFFFF');
+    barGrad.addColorStop(0.15,'#C8C8C8');
+    barGrad.addColorStop(0.4, '#606070');
+    barGrad.addColorStop(0.7, '#303040');
+    barGrad.addColorStop(1,   '#000000');
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(barX, barY, 8, barH);
+    ctx.strokeStyle = 'rgba(139,160,190,0.3)';
+    ctx.lineWidth = 0.5;
+    ctx.strokeRect(barX, barY, 8, barH);
+    ctx.font = '8px Courier New';
+    ctx.fillStyle = 'rgba(139,160,190,0.6)';
+    ctx.fillText('+3024', barX - 28, barY + 5);
+    ctx.fillText('0 HU', barX - 24, barY + barH/2 + 4);
+    ctx.fillText('-1000', barX - 28, barY + barH + 4);
+    ctx.restore();
+
+    // Redraw for pulse animation
+    requestAnimationFrame(drawCT);
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+})();
+
+/* ─── SAM3 API Integration ──────────────────────────── */
+var _sam3ImageId = null;   // image_id from /api/upload
+var _sam3BaseURL = '';      // e.g. 'http://localhost:8000' (auto-detected)
+
+// Detect whether we're being served by api_server.py
+(function detectBackend() {
+  if (window.location.protocol !== 'file:') {
+    _sam3BaseURL = window.location.origin;
+  }
+})();
+
+function sam3Upload(file, onDone) {
+  if (!_sam3BaseURL) { onDone(null); return; }
+  var fd = new FormData();
+  fd.append('file', file);
+  fetch(_sam3BaseURL + '/api/upload', { method: 'POST', body: fd })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      _sam3ImageId = data.image_id;
+      auditLog('system', 'Uploaded to SAM3 backend — id: ' + _sam3ImageId + ' (' + data.width + '×' + data.height + ')');
+      onDone(data);
+    })
+    .catch(function(e) {
+      auditLog('system', 'Backend upload failed: ' + e.message + ' (mock mode)');
+      onDone(null);
+    });
+}
+
+function sam3DrawOverlay(overlay_b64) {
+  var img = new window.Image();
+  img.onload = function() {
+    var ctx = overlayCanvas.getContext('2d');
+    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    ctx.drawImage(img, 0, 0, overlayCanvas.width, overlayCanvas.height);
+  };
+  img.src = 'data:image/png;base64,' + overlay_b64;
+}
+
+/* ─── Box-Prompt Mode (MedSAM2) ─────────────────────── */
+(function initBoxMode() {
+  var boxBtn   = document.getElementById('box-btn');
+  var viewport = document.getElementById('viewport');
+  var _boxActive = false;
+  var _drawing   = false;
+  var _boxStart  = null;
+
+  boxBtn.addEventListener('click', function() {
+    _boxActive = !_boxActive;
+    boxBtn.classList.toggle('active', _boxActive);
+    viewport.classList.toggle('box-mode', _boxActive);
+    if (_boxActive) auditLog('box', 'Box-draw mode ON (MedSAM2)');
+    else            auditLog('box', 'Box-draw mode OFF');
+  });
+
+  function getImageCoords(e) {
+    var preview = document.getElementById('image-preview');
+    var rect    = preview.getBoundingClientRect();
+    var scaleX  = (preview.naturalWidth  || preview.width)  / rect.width;
+    var scaleY  = (preview.naturalHeight || preview.height) / rect.height;
+    return {
+      x: Math.round((e.clientX - rect.left) * scaleX),
+      y: Math.round((e.clientY - rect.top)  * scaleY)
+    };
+  }
+
+  viewport.addEventListener('mousedown', function(e) {
+    if (!_boxActive || !_sam3ImageId) return;
+    _drawing  = true;
+    _boxStart = getImageCoords(e);
+    e.preventDefault();
+  });
+
+  viewport.addEventListener('mousemove', function(e) {
+    if (!_drawing || !_boxStart) return;
+    var cur = getImageCoords(e);
+    var preview = document.getElementById('image-preview');
+    var scaleX  = overlayCanvas.width  / (preview.naturalWidth  || preview.width);
+    var scaleY  = overlayCanvas.height / (preview.naturalHeight || preview.height);
+    var ctx = overlayCanvas.getContext('2d');
+    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth   = 2;
+    ctx.setLineDash([5, 3]);
+    ctx.strokeRect(
+      _boxStart.x * scaleX, _boxStart.y * scaleY,
+      (cur.x - _boxStart.x) * scaleX, (cur.y - _boxStart.y) * scaleY
+    );
+  });
+
+  viewport.addEventListener('mouseup', function(e) {
+    if (!_drawing || !_boxStart) return;
+    _drawing = false;
+    var end = getImageCoords(e);
+    var box = [
+      Math.min(_boxStart.x, end.x), Math.min(_boxStart.y, end.y),
+      Math.max(_boxStart.x, end.x), Math.max(_boxStart.y, end.y)
+    ];
+    _boxStart = null;
+    if ((box[2] - box[0]) < 5 || (box[3] - box[1]) < 5) {
+      auditLog('box', 'Box too small — ignored');
+      return;
+    }
+    auditLog('box', 'Box prompt: [' + box.join(', ') + ']');
+    document.getElementById('stat-status').textContent = 'Segmenting with MedSAM2\u2026';
+
+    fetch(_sam3BaseURL + '/api/segment-box', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ image_id: _sam3ImageId, box: box })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      sam3DrawOverlay(data.overlay_b64);
+      var msg = 'MedSAM2: ' + data.n_masks + ' mask(s), ' + data.confidence + '% conf';
+      document.getElementById('stat-status').textContent = msg;
+      auditLog('box', msg);
+      // Store result for MedGemma judge
+      _lastSegResult = {
+        overlay_b64:    data.overlay_b64,
+        pathology:       'box',
+        pathology_label: 'Box Region',
+        n_masks:         data.n_masks,
+        confidence:      data.confidence,
+        method:          'MedSAM2 (box-prompt)',
+      };
+      showJudgeBtn();
+    })
+    .catch(function(err) {
+      document.getElementById('stat-status').textContent = 'Box segment failed: ' + err.message;
+      auditLog('box', 'MedSAM2 error: ' + err.message);
+    });
+  });
+})();
+
+/* ─── MedGemma Judge ────────────────────────────────── */
+// Stores metadata for the last completed segmentation, sent to /api/judge
+var _lastSegResult = null;
+
+function showJudgeBtn() {
+  document.getElementById('judge-btn').classList.remove('hidden');
+}
+
+// Build a DOM element safely (no innerHTML with untrusted data)
+function _el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function _renderJudgePanel(data) {
+  var panel = document.getElementById('judge-panel');
+  panel.classList.remove('hidden');
+  while (panel.firstChild) panel.removeChild(panel.firstChild);
+
+  var allowed = ['plausible', 'unlikely', 'uncertain'];
+  var vKey = allowed.indexOf(data.verdict) >= 0 ? data.verdict : 'error';
+  panel.appendChild(_el('span', 'judge-verdict-badge badge-' + vKey, vKey.toUpperCase()));
+
+  if (data.error) {
+    panel.appendChild(_el('div', 'judge-row', data.error));
+    return;
+  }
+
+  function row(label, value) {
+    var r = _el('div', 'judge-row');
+    r.appendChild(_el('span', 'judge-label', label));
+    r.appendChild(_el('span', 'judge-val', value));
+    return r;
+  }
+
+  panel.appendChild(row('Anatomy', data.anatomical_accuracy || '\u2014'));
+  panel.appendChild(row('FP Risk', data.false_positive_risk  || '\u2014'));
+
+  var sign = (data.confidence_adjustment || 0) >= 0 ? '+' : '';
+  var adjRow = row('Adj Confidence', data.adjusted_confidence + '% (' + sign + (data.confidence_adjustment || 0) + '%)');
+  adjRow.querySelector('.judge-val').className = 'judge-val judge-adj';
+  panel.appendChild(adjRow);
+
+  if (data.clinical_concern && data.clinical_concern !== 'none') {
+    panel.appendChild(row('Concern', data.clinical_concern));
+  }
+  if (data.flags && data.flags.length > 0) {
+    panel.appendChild(_el('div', 'judge-flags', '\u26A0 ' + data.flags.join(' \u00B7 ')));
+  }
+  if (data.recommendation) {
+    panel.appendChild(_el('div', 'judge-rec', data.recommendation));
+  }
+}
+
+document.getElementById('judge-btn').addEventListener('click', function() {
+  if (!_lastSegResult) return;
+  var btn = this;
+  btn.disabled = true;
+  btn.textContent = '\u22EF Judging\u2026';
+  auditLog('judge', 'MedGemma judge: ' + (_lastSegResult.pathology || 'unknown'));
+
+  fetch(_sam3BaseURL + '/api/judge', {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify(_lastSegResult)
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    _renderJudgePanel(data);
+    btn.disabled = false;
+    btn.textContent = '\u2697 MedGemma Judge';
+    var msg = 'MedGemma: ' + data.verdict + ' \u2014 adj conf ' + data.adjusted_confidence + '%';
+    document.getElementById('stat-status').textContent = msg;
+    auditLog('judge', msg);
+  })
+  .catch(function(err) {
+    _renderJudgePanel({ verdict: 'error', error: err.message });
+    btn.disabled = false;
+    btn.textContent = '\u2697 MedGemma Judge';
+    auditLog('judge', 'Judge error: ' + err.message);
+  });
+});
+
+/* ─── Drag & Drop + File Upload ─────────────────────── */
+(function initDropzone() {
+  const viewport = document.getElementById('viewport');
+  const overlay = document.getElementById('drop-overlay');
+  const preview = document.getElementById('image-preview');
+  const fileInput = document.getElementById('file-input');
+
+  function handleFile(file) {
+    if (!file) return;
+    // Clear any previous detection masks when a new image is loaded
+    clearOverlay();
+    document.getElementById('stat-status').textContent = 'Uploading...';
+    const ext = file.name.split('.').pop().toLowerCase();
+
+    // Update stats
+    const sizeKB = (file.size / 1024).toFixed(1);
+    const sizeMB = (file.size / (1024*1024)).toFixed(2);
+    document.getElementById('stat-size').textContent = sizeKB > 1024 ? sizeMB + ' MB' : sizeKB + ' KB';
+
+    // Infer modality
+    let modality = 'Unknown';
+    if (['dcm'].includes(ext)) modality = 'DICOM CT';
+    else if (['nii','gz'].includes(ext)) modality = 'NIfTI MRI';
+    else if (['png','jpg','jpeg'].includes(ext)) modality = 'PNG/JPEG';
+    document.getElementById('stat-modality').textContent = modality;
+
+    const labelEl = document.getElementById('viewport-label');
+    labelEl.textContent = file.name;
+
+    // Show image if it's a standard image format
+    if (['png','jpg','jpeg','bmp','webp'].includes(ext)) {
+      const url = URL.createObjectURL(file);
+      preview.onload = function() {
+        document.getElementById('stat-dims').textContent = preview.naturalWidth + '×' + preview.naturalHeight;
+        URL.revokeObjectURL(url);
+      };
+      preview.src = url;
+      preview.style.display = 'block';
+      overlay.style.display = 'none';
+    } else {
+      overlay.style.display = 'none';
+      document.getElementById('stat-dims').textContent = 'N/A (binary)';
+    }
+
+    // Upload to SAM3 backend (if running via api_server.py)
+    sam3Upload(file, function(data) {
+      if (data) {
+        document.getElementById('stat-dims').textContent = data.width + '×' + data.height;
+        // For DICOM/NIfTI, show the decoded preview from server
+        if (!['png','jpg','jpeg','bmp','webp'].includes(ext)) {
+          preview.src = 'data:image/jpeg;base64,' + data.preview_b64;
+          preview.style.display = 'block';
+        }
+      }
+      document.getElementById('stat-status').textContent = data ? 'Ready (SAM3)' : 'Ready (mock)';
+      auditLog('drop', 'Loaded: ' + file.name + ' (' + (sizeKB > 1024 ? sizeMB + ' MB' : sizeKB + ' KB') + ') [' + modality + ']');
+    });
+  }
+
+  viewport.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    overlay.classList.add('drag-over');
+  });
+  viewport.addEventListener('dragleave', function() {
+    overlay.classList.remove('drag-over');
+  });
+  viewport.addEventListener('drop', function(e) {
+    e.preventDefault();
+    overlay.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+
+  fileInput.addEventListener('change', function() {
+    if (this.files[0]) handleFile(this.files[0]);
+  });
+})();
+
+/* ─── Initial Audit Entries ─────────────────────────── */
+auditLog('system', 'SAM3 v2.0 initialized — Neurosurgical Clinical Imaging Suite');
+auditLog('system', 'Canvas CT mock rendered — 11 pathology configs loaded');
+auditLog('system', 'Research/educational use only — not for clinical diagnosis');
+</script>
+</body>
+</html>

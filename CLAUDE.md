@@ -1,129 +1,143 @@
-# SAM3 — Neurosurgical Clinical Imaging Suite
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project Overview
 
-AI-powered clinical imaging tool for neurosurgery built on the SAM3/Roboflow inference SDK. Combines AI pathology segmentation with clinical measurement calculators and scoring systems via a Gradio web UI.
+AI-powered neurosurgical clinical imaging suite. Combines three segmentation backends (SAM3, MedSAM2, MedGemma judge) with clinical calculators (GCS, ICH Score, Hunt & Hess, Fisher, mRS, ABC/2) served through a single-page glassmorphic HTML UI via FastAPI.
 
-**Status**: Working (v0.2.0, 2026-02-16)
+**Status**: Working (v0.3.0, 2026-02-20)
 **Python**: 3.12.8 (pyenv-managed, venv at `./venv`)
-**UI Framework**: Gradio 6.5.1
-**Entry point**: `python clinical_ui.py` → http://127.0.0.1:7860
+**Primary entry point**: `python api_server.py` → http://localhost:8000
+**Legacy entry point**: `python clinical_ui.py` → http://127.0.0.1:7860 (Gradio)
+
+## Commands
+
+```bash
+# Setup (first time or --fresh to recreate venv)
+./setup.sh
+./setup.sh --fresh
+
+# Run the FastAPI server (primary UI)
+source venv/bin/activate
+python api_server.py
+
+# Run tests
+source venv/bin/activate
+pytest tests/ -v
+
+# Run a single test file
+pytest tests/test_clinical_scoring.py -v
+
+# Lint
+ruff check .
+
+# Verify imports after changes
+python -c "from clinical.clinical_scoring import ClinicalScoring; print(ClinicalScoring.calculate_gcs(4,5,6))"
+```
 
 ## Architecture
 
 ```
-clinical_ui.py              ← Gradio web interface (main entry)
-minimal_clinical_ui.py      ← Lightweight calculator-only UI (fallback)
-run_workflow.py             ← SAM3/Roboflow workflow runner
+api_server.py               ← FastAPI server; serves clinical_ui_v2.html at /
+clinical_ui_v2.html         ← Glassmorphic SPA (all JS inline, no build step)
+
+Segmentation backends (all singletons, lazy-loaded):
+  sam3_backend.py           ← SAM3 text-prompt (open-vocabulary, CPU-only)
+  medsam2_backend.py        ← MedSAM2 box-prompt (SAM2ImagePredictor, MPS/CPU)
+  medsam3_backend.py        ← Router: text→SAM3, box→MedSAM2
+  medgemma_judge.py         ← LLM-as-a-judge via HuggingFace InferenceClient
+  sam3_agent.py             ← MLLM reasoning loop (OpenRouter + SAM3)
 
 clinical/
-├── __init__.py
-├── dicom_loader.py         ← DICOM/NIfTI/standard image loading (lazy imports)
-├── segmentation_service.py ← AI pathology detection (11 configs, lazy imports)
-├── measurement_tools.py    ← ICH volume ABC/2, midline shift, Evans index
-└── clinical_scoring.py     ← GCS, ICH Score, Hunt & Hess, Fisher, mRS
+  segmentation_service.py   ← 11 pathology configs, _render_masks()
+  dicom_loader.py           ← DICOM/NIfTI/standard image loading
+  measurement_tools.py      ← ICH volume ABC/2, midline shift, Evans index
+  clinical_scoring.py       ← GCS, ICH Score, Hunt & Hess, Fisher, mRS
 
-samples/                    ← Test data (DICOM CT, DICOM MR, NIfTI, synthetic PNG)
+tests/                      ← pytest; no tests for api_server or backends yet
+samples/                    ← DICOM CT, DICOM MR, NIfTI, synthetic PNG
+```
 
-tests/
-├── __init__.py
-├── test_clinical_scoring.py  ← GCS, ICH Score, Hunt & Hess, Fisher, mRS tests
-├── test_measurement_tools.py ← ABC/2, Evans Index, midline shift, volume tests
-└── test_dicom_loader.py      ← DICOM, NIfTI, PNG loading tests
+## API Endpoints
+
+| Method | Path | Backend | Description |
+|--------|------|---------|-------------|
+| GET | `/` | — | Serves `clinical_ui_v2.html` |
+| POST | `/api/upload` | — | Accepts DICOM/NIfTI/PNG; returns `{image_id, preview_b64}` |
+| POST | `/api/segment` | SAM3 | Text-prompt per pathology; returns per-pathology overlays |
+| POST | `/api/segment-box` | MedSAM2 | Box prompt `[x1,y1,x2,y2]`; returns overlay |
+| POST | `/api/segment-multi` | SAM3 | All selected pathologies in one pass |
+| POST | `/api/judge` | MedGemma | Critiques overlay; returns structured verdict JSON |
+| POST | `/api/agent` | SAM3+OpenRouter | MLLM reasoning loop for complex queries |
+
+Images are held in `_image_store` (in-process dict, not persisted). Every upload gets an 8-char UUID `image_id` used in all subsequent calls.
+
+## Segmentation Backend Details
+
+### SAM3 (`sam3_backend.py`)
+- **Installs from**: `pip install git+https://github.com/facebookresearch/sam3.git`
+- **Checkpoint**: ~3.2GB from `facebook/sam3` on HuggingFace (auto-downloaded on first call)
+- **Device**: CUDA or CPU only — MPS crashes on `grid_sample` with empty geometric prompts; the backend auto-falls-back to CPU even on Apple Silicon
+- **confidence_threshold=0.1**: SAM3 medical scores are naturally low (10-30%); 0.5 default returns nothing
+- **Prompt API quirk**: `set_text_prompt(prompt, state)` — prompt is first arg, state is second (reversed from what the docs suggest)
+- **Output**: `_standardise_output()` squeezes `(N,1,H,W) → (N,H,W)` masks and converts tensors to numpy
+
+### MedSAM2 (`medsam2_backend.py`)
+- **Installs from**: `pip install git+https://github.com/facebookresearch/sam2.git` (Meta's package, already in venv)
+- **Checkpoint**: ~150MB `MedSAM2_latest.pt` from `wanglab/MedSAM2` (auto-downloaded on first `segment_box()` call); falls back to SAM2.1-hiera-tiny (~38MB)
+- **Config**: `sam2.1_hiera_t.yaml` (from Meta's pip package — architecturally compatible with MedSAM2 checkpoint)
+- **Device**: MPS or CPU (SAM2 is MPS-compatible, unlike SAM3)
+- **Box format**: `np.array([x1,y1,x2,y2], dtype=float32)` passed as `[None, :]` for single-box batch
+- Checkpoints cached in `./checkpoints/`
+
+### MedGemma Judge (`medgemma_judge.py`)
+- **Model**: `google/medgemma-1.5-4b-it` via HuggingFace `InferenceClient`
+- **Requires**: `HF_TOKEN` with MedGemma gating accepted at hf.co/google/medgemma-1.5-4b-it
+- **Not on free serverless endpoint** — routes through HuggingFace Inference Providers (Replicate, Together, etc.). Free tier: $0.10/month credits; PRO: $2/month
+- Returns structured JSON: `{verdict, anatomical_accuracy, false_positive_risk, confidence_adjustment, recommendation, flags}`
+
+### MedSAM3 Router (`medsam3_backend.py`)
+Thin dispatcher only — no state of its own:
+```python
+text_segment(image, prompt)  →  sam3_backend.get_backend()
+box_segment(image, box)      →  medsam2_backend.get_backend()
 ```
 
 ## Key Design Decisions
 
-### Lazy Imports (IMPORTANT — do not revert)
-`dicom_loader.py` and `segmentation_service.py` use lazy import pattern (`_get_pydicom()`, `_get_nibabel()`, `_get_workflow()`) to defer heavy library loading from startup to first use. This reduced import time from 11.27s to 0.27s. DO NOT move these back to module-level imports.
+### Lazy Imports (do not revert)
+`dicom_loader.py` and `segmentation_service.py` use `_get_pydicom()`, `_get_nibabel()`, `_get_workflow()` helpers to defer heavy library loading. This reduced import time from 11.27s to 0.27s.
 
 ### ABC/2 Volume Formula
-`measurement_tools.py` uses `volume_ml = (A_mm × B_mm × C_mm) / 2000` (not `/2`). The division by 2000 = 2 × 1000 converts from mm³ to mL. This matches Kothari 1996 when inputs are in mm.
+`measurement_tools.py` uses `volume_ml = (A_mm × B_mm × C_mm) / 2000`. Division by 2000 = 2×1000 converts mm³ to mL. Matches Kothari 1996. Do not change to `/2`.
 
-### API Keys — Environment Variables Only
-- `OPENROUTER_API_KEY` — required for AI pathology detection
-- `ROBOFLOW_API_KEY` — required for SAM3 workflow
-- Both read from env vars. NEVER hardcode keys in source files.
-- Keys stored in user's `~/.zshrc`
-
-## Roboflow Workflow
-
-- **Workspace**: mmr-kuayv
-- **Workflow ID**: playground-seg-preview-pcs
-- **API URL**: https://serverless.roboflow.com
-- **Output**: Base64 JPEG visualization with labeled segmentation masks
-
-## Pathology Detection Configs (11 total)
-
-| Key | Name | Priority | Classes |
-|-----|------|----------|---------|
-| hemorrhage | Hemorrhage Detection | Emergency | ICH, blood, hematoma, acute bleed |
-| ich | Intracerebral Hemorrhage | Emergency | ICH, parenchymal hemorrhage |
-| sdh | Subdural Hematoma | Emergency | SDH, subdural collection |
-| edh | Epidural Hematoma | Emergency | EDH, epidural hemorrhage |
-| tumor | Brain Tumor | Urgent | tumor, glioma, meningioma, mass, neoplasm |
-| glioma | Glioma | Urgent | glioma, GBM, astrocytoma |
-| meningioma | Meningioma | Urgent | meningioma, extra-axial, dural-based |
-| edema | Cerebral Edema | Urgent | vasogenic edema, brain swelling |
-| stroke | Ischemic Stroke | Emergency | infarct, hypodensity, acute ischemia |
-| hydrocephalus | Hydrocephalus | Urgent | enlarged ventricles, ventricular dilatation |
-| midline_shift | Mass Effect | Emergency | midline shift, herniation |
-
-## Clinical Scoring Reference
-
-- **GCS**: Teasdale & Jennett 1974. Score 3-15. Mild ≥14, Moderate 9-13, Severe ≤8.
-- **ICH Score**: Hemphill 2001. Score 0-6. Components: GCS, volume, IVH, location, age.
-- **Hunt & Hess**: Hunt & Hess 1968. Grade 1-5 for SAH.
-- **Fisher Grade**: Fisher 1980. Grade 1-4 for vasospasm risk.
-- **mRS**: Score 0-6 for stroke outcomes.
-
-## Development Notes
-
-- Gradio 6.x: `theme` parameter goes in `launch()`, not `Blocks()`
-- `load_and_display_image()` handles Gradio's File component output (tmp file path)
-- Segmentation returns `{'config', 'raw_result', 'status'}` — `raw_result` is a list with `label_visualization` (base64 JPEG)
-- Measurement `ClinicalMeasurements(pixel_spacing_mm=(x,y))` — pass spacing from DICOM metadata for mm-accurate measurements
-- All scoring functions return `ScoreResult` dataclass; use `format_score_report()` for display
-
-## Testing
-
-```bash
-# Full test suite
-source venv/bin/activate
-pytest tests/ -v
-
-# Quick self-test
-./setup.sh
-
-# Manual verification
-source venv/bin/activate
-python -c "from clinical.clinical_scoring import ClinicalScoring; print(ClinicalScoring.calculate_gcs(4,5,6))"
+### `_render_masks` signature
+```python
+_render_masks(image, masks, scores, alpha=0.45, color_offset=0, label=None, boxes=None)
 ```
+`masks` must be `(N, H, W)` bool numpy. `boxes` is `(N, 4)` xyxy for label pills. Always pass `label=` for text overlays.
+
+### HTML DOM safety
+`clinical_ui_v2.html` never uses `.innerHTML` with API-returned data. All dynamic content uses `_el()` helper + `.textContent`. The `initBoxMode` and MedGemma judge sections enforce this.
+
+### Image store lifecycle
+`_image_store` is an in-process dict; images are lost on server restart. The 8-char UUID `image_id` is the only reference passed between upload and inference calls.
+
+## Environment Variables
+
+| Variable | Required for | Notes |
+|----------|-------------|-------|
+| `HF_TOKEN` | SAM3 download, MedGemma judge | facebook/sam3 ~3.2GB, wanglab/MedSAM2 ~150MB |
+| `OPENROUTER_API_KEY` | Agent mode only | `google/gemini-flash-1.5` via OpenRouter |
+
+Both stored in `~/.zshrc`. Run `./setup.sh` to verify they are set.
 
 ## Known Limitations
 
-- Midline shift auto-detection uses simplified Canny-based heuristic, not deep learning
-- Sample DICOM files are small test images (128x128, 64x64), not clinical resolution
-- Multi-pathology detection calls API sequentially (no batching)
-- No HIPAA compliance — research/educational use only
-
-## Dependencies (critical)
-
-| Package | Version | Purpose |
-|---------|---------|---------|
-| gradio | 6.5.1 | Web UI |
-| inference-sdk | 0.64.4 | Roboflow SAM3 workflow |
-| opencv-python | 4.10.0.84 | Image processing |
-| pydicom | 3.0.1 | DICOM loading |
-| nibabel | 5.3.3 | NIfTI loading |
-| supervision | 0.27.0 | Detection visualization |
-| numpy | 2.3.5 | Array ops |
-| pandas | 2.2.3 | Data handling |
-| simpleitk | 2.5.0 | Advanced medical imaging |
-| scikit-image | 0.24.0 | Image analysis |
-| plotly | 5.24.1 | Interactive charts |
-
-## Backup
-
-A full copy (excluding venv) is maintained at: `/Users/matheusrech/Downloads/SAM3-backup/`
-To restore: copy back and run `./setup.sh --fresh`
+- SAM3 forced to CPU even on Apple Silicon (MPS grid_sample bug)
+- MedSAM2 was trained at 512×512; running with SAM2's standard 1024px config — minor accuracy difference expected
+- `_image_store` is not persisted; multi-worker deployments will lose images
+- MedGemma not on free HF serverless tier; requires Inference Providers billing
+- Midline shift auto-detection uses Canny heuristic (not deep learning)
+- Research/educational use only — not HIPAA compliant
