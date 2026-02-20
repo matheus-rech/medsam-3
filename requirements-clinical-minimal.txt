@@ -1,0 +1,18 @@
+# Minimal Clinical Requirements - Essential packages only
+
+# UI Framework (essential)
+gradio==5.12.0
+
+# DICOM Processing (essential)
+pydicom==3.0.1
+
+# Excel/CSV for measurements (lightweight)
+pandas==2.2.3
+
+# Skip for now due to disk space:
+# SimpleITK==2.5.0  # Large package
+# nibabel==5.3.3
+# scikit-image==0.24.0
+# plotly==5.24.1
+# reportlab==4.2.0
+# openpyxl==3.1.5
