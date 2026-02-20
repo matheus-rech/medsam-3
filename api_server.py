@@ -58,7 +58,17 @@ _image_store = _BoundedImageStore(maxsize=50)
 
 MAX_PATHOLOGIES = 11  # number of defined PATHOLOGY_CONFIGS entries
 
-HTML_PATH = Path(__file__).parent / "clinical_ui_v2.html"
+HTML_PATH    = Path(__file__).parent / "clinical_ui_v2.html"
+SAMPLE_DIR   = Path(__file__).parent / "sample_cases"
+
+# Human-readable labels for sample files
+_SAMPLE_LABELS = {
+    "CT_s1_i0100_skull_base":  "Skull Base (i0100)",
+    "CT_s1_i0150_hemorrhage":  "Hemorrhage (i0150)",
+    "CT_s1_i0200_midventricle": "Mid-Ventricle (i0200)",
+    "CT_s1_i0250_highcut":     "High Cut (i0250)",
+    "CT_s1_i0300_vertex":      "Vertex (i0300)",
+}
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
@@ -66,6 +76,40 @@ HTML_PATH = Path(__file__).parent / "clinical_ui_v2.html"
 @app.get("/", response_class=HTMLResponse)
 async def serve_ui():
     return HTML_PATH.read_text(encoding="utf-8")
+
+
+@app.get("/api/samples")
+async def list_samples():
+    """
+    Return all sample brain CT images with b64 previews.
+
+    Each sample is pre-registered in the image store so callers can
+    immediately pass its image_id to /api/segment without a separate upload.
+    """
+    if not SAMPLE_DIR.exists():
+        return {"samples": []}
+
+    samples = []
+    for path in sorted(SAMPLE_DIR.glob("*.jpg")) + sorted(SAMPLE_DIR.glob("*.png")):  # type: ignore[operator]
+        key = f"sample_{path.stem}"
+        img = _image_store.get(key)
+        if img is None:
+            img = Image.open(path).convert("RGB")
+            _image_store[key] = img
+
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=70)
+        preview_b64 = base64.b64encode(buf.getvalue()).decode()
+
+        samples.append({
+            "image_id":    key,
+            "name":        _SAMPLE_LABELS.get(path.stem, path.stem),
+            "width":       img.width,
+            "height":      img.height,
+            "preview_b64": preview_b64,
+        })
+
+    return {"samples": samples}
 
 
 @app.post("/api/upload")

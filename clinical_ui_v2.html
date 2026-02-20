@@ -392,6 +392,112 @@ body {
 #box-btn.active ~ #box-hint { display: block; }
 #viewport.box-mode { cursor: crosshair !important; }
 
+/* ─── Load Sample Button ────────────────────────────── */
+#sample-btn {
+  margin: 0 12px 8px;
+  padding: 9px 12px;
+  background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(5,150,105,0.06));
+  border: 1px solid rgba(16,185,129,0.3);
+  border-radius: 8px;
+  color: #6ee7b7;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  width: calc(100% - 24px);
+  transition: all 0.2s;
+}
+#sample-btn:hover {
+  background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(5,150,105,0.12));
+  box-shadow: 0 0 16px rgba(16,185,129,0.18);
+  color: #a7f3d0;
+}
+
+/* ─── Sample Picker Modal ───────────────────────────── */
+#sample-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  backdrop-filter: blur(4px);
+  z-index: 9000;
+  align-items: center;
+  justify-content: center;
+}
+#sample-modal.open { display: flex; }
+#sample-modal-box {
+  background: #0d1117;
+  border: 1px solid rgba(16,185,129,0.3);
+  border-radius: 12px;
+  padding: 20px;
+  max-width: 600px;
+  width: 90%;
+  box-shadow: 0 0 40px rgba(16,185,129,0.12);
+}
+#sample-modal-box h3 {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.15em;
+  color: #6ee7b7;
+  text-transform: uppercase;
+  margin: 0 0 4px;
+}
+#sample-modal-box p {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin: 0 0 14px;
+}
+#sample-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 10px;
+}
+.sample-card {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.sample-card:hover {
+  border-color: rgba(16,185,129,0.5);
+  box-shadow: 0 0 12px rgba(16,185,129,0.15);
+  transform: translateY(-2px);
+}
+.sample-card img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+  filter: brightness(0.9);
+  transition: filter 0.15s;
+}
+.sample-card:hover img { filter: brightness(1.1); }
+.sample-card-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 5px 4px;
+  line-height: 1.3;
+}
+#sample-modal-close {
+  margin-top: 14px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  cursor: pointer;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  float: right;
+}
+#sample-modal-close:hover { color: var(--text); }
+
 /* ─── MedGemma Judge ────────────────────────────────── */
 #judge-btn {
   margin: 4px 12px 6px;
@@ -1026,6 +1132,17 @@ body {
 </style>
 </head>
 <body>
+
+<!-- ── Sample Picker Modal ──────────────────────────── -->
+<div id="sample-modal" role="dialog" aria-modal="true" aria-label="Load sample brain CT">
+  <div id="sample-modal-box">
+    <h3>&#128193; Sample Brain CT Cases</h3>
+    <p>Real head CT series — 79Y male, Canon Medical Systems, 2025. Click a slice to load.</p>
+    <div id="sample-grid"><!-- populated by JS --></div>
+    <button id="sample-modal-close">&#x2715; Close</button>
+  </div>
+</div>
+
 <div id="app">
 
   <!-- ═══ HEADER ═══════════════════════════════════════ -->
@@ -1071,6 +1188,8 @@ body {
       </div>
 
       <button id="analyze-btn">Analyze Image</button>
+
+      <button id="sample-btn">&#128193; Load Sample</button>
 
       <button id="box-btn">&#9633; Box (MedSAM2)</button>
       <div id="box-hint">Click + drag on image to draw box</div>
@@ -2537,6 +2656,76 @@ document.getElementById('judge-btn').addEventListener('click', function() {
     auditLog('judge', 'Judge error: ' + err.message);
   });
 });
+
+/* ─── Load Sample ───────────────────────────────────── */
+(function initSampleLoader() {
+  var modal     = document.getElementById('sample-modal');
+  var grid      = document.getElementById('sample-grid');
+  var closeBtn  = document.getElementById('sample-modal-close');
+  var sampleBtn = document.getElementById('sample-btn');
+  var loaded    = false;
+
+  function openModal() {
+    modal.classList.add('open');
+    if (!loaded) {
+      loaded = true;
+      grid.textContent = 'Loading…';
+      fetch(_sam3BaseURL + '/api/samples')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          grid.textContent = '';
+          (data.samples || []).forEach(function(s) {
+            var card = document.createElement('div');
+            card.className = 'sample-card';
+
+            var img = document.createElement('img');
+            img.src = 'data:image/jpeg;base64,' + s.preview_b64;
+            img.alt = s.name;
+
+            var lbl = document.createElement('div');
+            lbl.className = 'sample-card-label';
+            lbl.textContent = s.name;
+
+            card.appendChild(img);
+            card.appendChild(lbl);
+            card.addEventListener('click', function() { loadSample(s); });
+            grid.appendChild(card);
+          });
+        })
+        .catch(function(e) {
+          grid.textContent = 'Failed to load samples: ' + e.message;
+        });
+    }
+  }
+
+  function loadSample(s) {
+    modal.classList.remove('open');
+    _sam3ImageId = s.image_id;
+
+    var preview = document.getElementById('image-preview');
+    preview.src = 'data:image/jpeg;base64,' + s.preview_b64;
+    preview.style.display = 'block';
+    document.getElementById('drop-overlay').style.display = 'none';
+
+    document.getElementById('stat-modality').textContent  = 'CT';
+    document.getElementById('stat-dims').textContent      = s.width + '×' + s.height;
+    document.getElementById('stat-size').textContent      = '—';
+    document.getElementById('stat-status').textContent    = 'Ready';
+
+    // Sync canvas size
+    var oc = document.getElementById('overlayCanvas');
+    if (oc) { oc.width = s.width; oc.height = s.height; }
+
+    auditLog('sample', 'Loaded sample: ' + s.name + ' (' + s.width + '×' + s.height + ')');
+    showJudgeBtn(false);
+  }
+
+  sampleBtn.addEventListener('click', openModal);
+  closeBtn.addEventListener('click', function() { modal.classList.remove('open'); });
+  modal.addEventListener('click', function(e) {
+    if (e.target === modal) modal.classList.remove('open');
+  });
+})();
 
 /* ─── Drag & Drop + File Upload ─────────────────────── */
 (function initDropzone() {

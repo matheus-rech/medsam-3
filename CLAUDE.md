@@ -57,6 +57,7 @@ clinical/
 
 tests/                      ← pytest; no tests for api_server or backends yet
 samples/                    ← DICOM CT, DICOM MR, NIfTI, synthetic PNG
+sample_cases/               ← 5 real brain CT JPEGs for Load Sample UI (s0001 series)
 ```
 
 ## API Endpoints
@@ -64,6 +65,7 @@ samples/                    ← DICOM CT, DICOM MR, NIfTI, synthetic PNG
 | Method | Path | Backend | Description |
 |--------|------|---------|-------------|
 | GET | `/` | — | Serves `clinical_ui_v2.html` |
+| GET | `/api/samples` | — | Returns 5 pre-loaded CT slices with previews; auto-registers in store |
 | POST | `/api/upload` | — | Accepts DICOM/NIfTI/PNG; returns `{image_id, preview_b64}` |
 | POST | `/api/segment` | SAM3 | Text-prompt per pathology; returns per-pathology overlays |
 | POST | `/api/segment-box` | MedSAM2 | Box prompt `[x1,y1,x2,y2]`; returns overlay |
@@ -71,7 +73,7 @@ samples/                    ← DICOM CT, DICOM MR, NIfTI, synthetic PNG
 | POST | `/api/judge` | MedGemma | Critiques overlay; returns structured verdict JSON |
 | POST | `/api/agent` | SAM3+OpenRouter | MLLM reasoning loop for complex queries |
 
-Images are held in `_image_store` (in-process dict, not persisted). Every upload gets an 8-char UUID `image_id` used in all subsequent calls.
+Images are held in `_BoundedImageStore` (LRU, maxsize=50, in-process). Every upload gets an 8-char UUID `image_id`; sample images use `sample_<filename>` keys.
 
 ## Segmentation Backend Details
 
@@ -86,7 +88,7 @@ Images are held in `_image_store` (in-process dict, not persisted). Every upload
 ### MedSAM2 (`medsam2_backend.py`)
 - **Installs from**: `pip install git+https://github.com/facebookresearch/sam2.git` (Meta's package, already in venv)
 - **Checkpoint**: ~150MB `MedSAM2_latest.pt` from `wanglab/MedSAM2` (auto-downloaded on first `segment_box()` call); falls back to SAM2.1-hiera-tiny (~38MB)
-- **Config**: `sam2.1_hiera_t.yaml` (from Meta's pip package — architecturally compatible with MedSAM2 checkpoint)
+- **Config**: `sam2.1_hiera_t512.yaml` downloaded alongside checkpoint from `wanglab/MedSAM2` (512×512 training resolution — do NOT use Meta's default `sam2.1_hiera_t.yaml` which is 1024px)
 - **Device**: MPS or CPU (SAM2 is MPS-compatible, unlike SAM3)
 - **Box format**: `np.array([x1,y1,x2,y2], dtype=float32)` passed as `[None, :]` for single-box batch
 - Checkpoints cached in `./checkpoints/`
@@ -136,7 +138,7 @@ Both stored in `~/.zshrc`. Run `./setup.sh` to verify they are set.
 ## Known Limitations
 
 - SAM3 forced to CPU even on Apple Silicon (MPS grid_sample bug)
-- MedSAM2 was trained at 512×512; running with SAM2's standard 1024px config — minor accuracy difference expected
+- MedSAM2 trained at 512×512; uses `sam2.1_hiera_t512.yaml` (correct). The standard SAM2 1024px config would cause shape mismatches.
 - `_image_store` is not persisted; multi-worker deployments will lose images
 - MedGemma not on free HF serverless tier; requires Inference Providers billing
 - Midline shift auto-detection uses Canny heuristic (not deep learning)
